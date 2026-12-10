@@ -4,96 +4,262 @@ import { LEVELS } from './levels.js';
 import { build, surface, path, pull, standH } from './logic.js';
 import { Account } from '../account.js';
 
-const V = 1 / 3; // one voxel: a third of a cell
+const N = 6, V = 1 / N; // six voxels to a cell, each way and per step of height
 const SAVE = 'diorama.v1';
 const PART = [0xf2a541, 0x3fb8af, 0xe56b8a, 0x8e7cf0]; // the colours that tie a lever to its parts
 const C = {
-  grass: [0x8cc46b, 0x7fb960, 0x99cf76, 0x86bf66], sand: [0xeed8a6, 0xe5cd98, 0xf3dfb0],
-  dirt: [0x9a6b45, 0x8d603d, 0xa5764e], stone: [0x9d998f, 0x8f8b82, 0xa9a59b], deep: [0x6c6965, 0x625f5c],
-  path: [0xdcc9a0, 0xd2bd92], wood: [0xb7804c, 0xa77240, 0xc08a55], dark: [0x6b4e36],
-  leaf: [0x4f9e5b, 0x5db069, 0x468f52, 0x63b86e], trunk: [0x7a5232, 0x6d4a2d], metal: [0x7d8794, 0x727c89, 0x8892a0],
+  grass: [0x5cbc49, 0x53b142, 0x66c650, 0x4ea83f], moss: [0x419a3a, 0x3b9035, 0x48a33e], light: [0x7ed35c, 0x8bdb66, 0x74cc55],
+  sand: [0xe9cf98, 0xe2c68c, 0xefd7a4], dirt: [0x8b5b3a, 0x7f5135, 0x956441], soil: [0x5e412d, 0x553a29],
+  stone: [0x92918a, 0x87867f, 0x9d9c95], path: [0xd9c49a, 0xcfb98d, 0xe2cfa7], wood: [0xb57d4a, 0xa5703f, 0xc08753],
+  plank: [0xc4935d, 0xb9874f], trunk: [0x7a5232, 0x6c482c, 0x84593a], metal: [0x7f8996, 0x737d8a, 0x8a94a1],
+  pine: [0x2e7d3e, 0x2a7339, 0x348844, 0x3a9149], leaf: [0x4aa63f, 0x56b447, 0x3f9637, 0x62bf4f], leafTop: [0x7bcf57, 0x88d863],
+  bloom: [0xf7f6f1, 0xeeeeea, 0xffffff, 0xe6ebe8], water: [0x2f8d97, 0x2b8690, 0x34949d], shallow: [0x4fb0ae, 0x48a8a7, 0x58b8b3],
+  foam: [0xe3f5f0, 0xd3eee9], band: [0xdcc08f, 0xd3b683],
 };
+const FLOWER = [0xfff6e6, 0xf6cf4a, 0xf08aa6, 0xb7a6f2, 0xffffff];
 
 // ------------------------------------------------------------------ voxels
 const rnd = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 const pick = (arr, x, y, z) => arr[Math.floor(rnd(x, y, z) * arr.length) % arr.length];
-const cube = new THREE.BoxGeometry(V, V, V), tiny = new THREE.BoxGeometry(V / 2, V / 2, V / 2);
-// every face of every block gets a lit top-left edge and a shaded bottom-right one, so each voxel reads on its own
-function edgeTex(rim, low) {
+// smooth patches across the island (light and dark grass, sand by the water)
+function noise(x, z, s) {
+  const fx = x / s, fz = z / s, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
+  const u = tx * tx * (3 - 2 * tx), v = tz * tz * (3 - 2 * tz), r = (a, b) => rnd(a, 9.1, b);
+  return (r(x0, z0) * (1 - u) + r(x0 + 1, z0) * u) * (1 - v) + (r(x0, z0 + 1) * (1 - u) + r(x0 + 1, z0 + 1) * u) * v;
+}
+const cube = new THREE.BoxGeometry(V, V, V);
+// every face of a block gets a faint bevel, so the blocks read one by one up close and as a surface from afar
+function edgeTex() {
   const c = document.createElement('canvas'); c.width = c.height = 16;
   const x = c.getContext('2d');
-  x.fillStyle = rim; x.fillRect(0, 0, 16, 16);
-  x.fillStyle = low; x.fillRect(1, 1, 14, 14);
-  x.fillStyle = '#ffffff'; x.fillRect(1, 1, 14, 13);
-  x.fillStyle = '#f4f4f4'; x.fillRect(2, 2, 13, 12);
+  x.fillStyle = '#c9c9c9'; x.fillRect(0, 0, 16, 16);
+  x.fillStyle = '#ececec'; x.fillRect(1, 1, 15, 15);
+  x.fillStyle = '#ffffff'; x.fillRect(1, 1, 14, 14);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 4;
   return t;
 }
-const EDGE = edgeTex('#b4b4b4', '#d6d6d6'), SOFT = edgeTex('#e2e2e2', '#eeeeee');
-const voxMat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, map: EDGE });
+const EDGE = edgeTex();
+const voxMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, map: EDGE });
 const solid = (color, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, roughness, map: EDGE });
-// darker the deeper it is: cheap ambient occlusion
 const shade = (hex, f) => { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); };
 
-class Vox {
-  constructor(geo = cube) { this.geo = geo; this.p = []; this.c = []; this.meta = []; }
-  put(x, y, z, color, meta) { this.p.push(x, y, z); this.c.push(color); this.meta.push(meta); }
-  // a voxel of cell (cx, cz): column i, row j (0..2) at layer ly (counted in voxels from the sea floor line y = 0)
-  at(cx, cz, i, ly, j, color, meta) { this.p.push(cx + (i + 0.5) * V, (ly + 0.5) * V, cz + (j + 0.5) * V); this.c.push(color); this.meta.push(meta); }
-  mesh() {
-    const n = this.c.length, m = new THREE.InstancedMesh(this.geo, voxMat, Math.max(1, n)), o = new THREE.Object3D(), col = new THREE.Color();
-    for (let i = 0; i < n; i++) {
-      o.position.set(this.p[3 * i], this.p[3 * i + 1], this.p[3 * i + 2]); o.updateMatrix();
-      m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setHex(this.c[i]));
+/* A block of voxels on whole-number places (voxel ix covers x from ix*V to (ix+1)*V). Only the ones with an
+   open face are drawn, and each is darkened by what sits around and above it (ambient occlusion), which is
+   what gives the little blocks their depth. */
+class Grid {
+  constructor() { this.m = new Map(); }
+  static k(x, y, z) { return (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512); }
+  set(x, y, z, c, meta = null, kind = 0) { this.m.set(Grid.k(x, y, z), { x, y, z, c, meta, kind }); }
+  has(x, y, z) { return this.m.has(Grid.k(x, y, z)); }
+  get(x, y, z) { return this.m.get(Grid.k(x, y, z)); }
+  // the instances of one kind: [{x, y, z, c, meta}], open faces only, colours shaded
+  list(kind = 0, floor = -Infinity) {
+    const out = [];
+    for (const v of this.m.values()) {
+      if (v.kind !== kind) continue;
+      const { x, y, z } = v;
+      const open = !this.has(x, y + 1, z) || (y > floor && !this.has(x, y - 1, z)) || !this.has(x + 1, y, z) || !this.has(x - 1, y, z) || !this.has(x, y, z + 1) || !this.has(x, y, z - 1);
+      if (!open) continue;
+      let n = 0;
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (this.has(x + dx, y + 1, z + dz)) n += dx && dz ? 0.5 : 1;
+      const side = (this.has(x + 1, y, z) ? 0 : 1) + (this.has(x - 1, y, z) ? 0 : 1) + (this.has(x, y, z + 1) ? 0 : 1) + (this.has(x, y, z - 1) ? 0 : 1);
+      const ao = this.has(x, y + 1, z) ? 0.84 - Math.min(0.2, n * 0.025) + side * 0.02 : 1 - Math.min(0.3, n * 0.06);
+      out.push({ x, y, z, c: shade(v.c, ao), meta: v.meta });
     }
-    m.count = n; m.castShadow = true; m.receiveShadow = true; m.userData.meta = this.meta;
+    return out;
+  }
+  mesh(kind = 0, mat = voxMat, at = [0, 0, 0], floor) {
+    const vs = this.list(kind, floor), n = vs.length, m = new THREE.InstancedMesh(cube, mat, Math.max(1, n)), o = new THREE.Object3D(), col = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const v = vs[i];
+      o.position.set((v.x + 0.5) * V + at[0], (v.y + 0.5) * V + at[1], (v.z + 0.5) * V + at[2]); o.updateMatrix();
+      m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setHex(v.c));
+    }
+    m.count = n; m.castShadow = true; m.receiveShadow = true; m.userData.meta = vs.map((v) => v.meta); m.userData.vox = vs;
     return m;
   }
 }
 
-// a column of ground: sand on the beach, grass higher up, earth, then stone into the sea
-function column(vx, x, z, h, meta, opt = {}) {
-  const top = h * 3 - 1, beach = h === 1;
-  for (let ly = -3; ly <= top; ly++) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-    if (ly < top && i === 1 && j === 1) continue; // nobody sees the middle
-    let c;
-    if (opt.top !== undefined && ly === top) c = typeof opt.top === 'function' ? opt.top(i, j) : opt.top;
-    else if (opt.side) c = opt.side(ly, i, j);
-    else if (ly === top) c = pick(beach ? C.sand : C.grass, x * 3 + i, ly, z * 3 + j);
-    else if (!beach && (ly === top - 1 && rnd(x * 3 + i, ly, z * 3 + j) < 0.75 || ly === top - 2 && rnd(x * 3 + i, ly, z * 3 + j) < 0.3))
-      c = shade(pick(C.grass, x * 3 + i, ly, z * 3 + j), 0.86); // grass hanging over the edge
-    else if (ly >= top - 2) c = pick(beach ? C.sand : C.dirt, x * 3 + i, ly, z * 3 + j);
-    else c = pick(ly < 0 ? C.deep : C.stone, x * 3 + i, ly, z * 3 + j);
-    if (ly < top) c = shade(c, 0.72 + 0.28 * Math.max(0, (ly + 3) / (top + 3)));
-    vx.at(x, z, i, ly, j, c, meta);
+/* ------------------------------------------------------------------ the island on its block
+   The block's floor is SLAB voxels deep; water fills it to WATER voxels; a column of height h tops out at h*N. */
+const SLAB = 5, WATER = 3, SEA_Y = WATER * V;
+function landAt(B) {
+  if (!B.land) B.land = new Map(B.ground.map((g) => [g.x + ',' + g.z, g]));
+  return (x, z) => B.land.get(x + ',' + z);
+}
+// a column of ground: grass on top (hanging over the edges), then earth, then stone, then the block's layers
+function column(gd, B, g) {
+  const at = landAt(B), top = g.h * N - 1, meta = { k: 'cell', x: g.x, z: g.z };
+  const low = [0, 1, 2, 3].map((d) => { const [dx, dz] = [[1, 0], [0, 1], [-1, 0], [0, -1]][d]; const n = at(g.x + dx, g.z + dz); return n ? n.h : 0; });
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const X = g.x * N + i, Z = g.z * N + j;
+    // how close this voxel is to an edge that drops down (and how far it drops)
+    const drops = [[N - 1 - i, low[0]], [N - 1 - j, low[1]], [i, low[2]], [j, low[3]]].filter(([, h]) => h < g.h);
+    const toEdge = drops.length ? Math.min(...drops.map(([d]) => d)) : 9, wet = drops.some(([, h]) => h === 0);
+    const patch = noise(X, Z, 7), r = rnd(X, 3, Z);
+    for (let y = -SLAB; y <= top; y++) {
+      if (y < top - 1 && i > 0 && i < N - 1 && j > 0 && j < N - 1) continue; // inside: never seen
+      let c;
+      if (y === top) {
+        if (g.h === 1 && wet && (toEdge === 0 && noise(X, Z, 3) < 0.55 || toEdge === 1 && noise(X, Z, 3) < 0.3)) c = pick(C.sand, X, y, Z);
+        else c = patch > 0.68 ? pick(C.light, X, y, Z) : patch < 0.3 ? pick(C.moss, X, y, Z) : pick(C.grass, X, y, Z);
+      } else if (toEdge === 0 && y >= top - 1 - Math.floor(r * 2)) c = shade(pick(C.grass, X, y, Z), 0.85); // grass over the edge
+      else if (y >= Math.max(0, top - N * 2 + 1) || y >= 0 && g.h === 1) c = pick(C.dirt, X, y, Z);
+      else if (y >= 0) c = pick(C.stone, X, y, Z);
+      else c = y === -1 ? pick(C.band, X, y, Z) : y >= -3 ? pick(C.dirt, X, y, Z) : pick(C.soil, X, y, Z);
+      if (y < top) c = shade(c, 0.78 + 0.22 * Math.min(1, (y + SLAB) / (top + SLAB)));
+      gd.set(X, y, Z, c, meta);
+    }
   }
 }
-// little things on top: tufts and flowers on grass, pebbles and shells on sand
-const FLOWER = [0xfff4e0, 0xf6cf4a, 0xf08aa6, 0xb7a6f2];
-function bits(sm, x, z, h, meta) {
-  const beach = h === 1, y = h + V / 4;
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-    const r = rnd(x * 7 + i, h * 3, z * 7 + j), px = x + (i + 0.5) * V, pz = z + (j + 0.5) * V;
-    if (beach) { if (r < 0.07) sm.put(px, y, pz, r < 0.035 ? 0xfdf3e6 : 0xb9ad98, meta); }
-    else if (r < 0.1) sm.put(px, y, pz, shade(pick(C.grass, i, j, x), 1.12), meta);
-    else if (r < 0.15) sm.put(px, y, pz, pick(FLOWER, x, i, z + j), meta);
+// the bank round the block: scenery only, lower than any ground you can walk on, with bushes in flower
+// voxels from (i, j) of cell (x, z) to the nearest cell of land, up to 9
+function shoreDist(at, x, z, i, j) {
+  let d = 9;
+  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+    if (!at(x + dx, z + dz)) continue;
+    const gx = dx < 0 ? i + 1 + (-dx - 1) * N : dx > 0 ? N - i + (dx - 1) * N : 0, gz = dz < 0 ? j + 1 + (-dz - 1) * N : dz > 0 ? N - j + (dz - 1) * N : 0;
+    d = Math.min(d, Math.max(gx, gz));
+  }
+  return d;
+}
+// the bank sits low, one voxel above the water, with a strip of water between it and the land you walk on
+function bankCell(gd, B, x, z) {
+  const at = landAt(B), tops = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const X = x * N + i, Z = z * N + j, n = noise(X, Z, 4), d = shoreDist(at, x, z, i, j);
+    if (d <= 3) { // the strip of water
+      for (let y = -SLAB; y < 0; y++) gd.set(X, y, Z, y === -1 ? pick(C.band, X, y, Z) : y >= -3 ? pick(C.dirt, X, y, Z) : pick(C.soil, X, y, Z), null);
+      for (let y = 0; y < WATER; y++) {
+        const top = y === WATER - 1, c = top && d === 1 && rnd(X, y, Z) < 0.5 ? pick(C.foam, X, y, Z) : pick(C.shallow, X, y, Z);
+        gd.set(X, y, Z, top ? c : shade(c, 0.86), null, 1);
+      }
+      tops[i * N + j] = -1;
+      continue;
+    }
+    const top = WATER;
+    tops[i * N + j] = top;
+    for (let y = -SLAB; y <= top; y++) {
+      let c = y === top ? shade(n > 0.6 ? pick(C.grass, X, y, Z) : pick(C.moss, X, y, Z), 0.86)
+        : y >= top - 1 ? shade(pick(C.grass, X, y, Z), 0.85) : y >= 0 ? pick(C.dirt, X, y, Z) : y === -1 ? pick(C.band, X, y, Z) : y >= -3 ? pick(C.dirt, X, y, Z) : pick(C.soil, X, y, Z);
+      if (y < top) c = shade(c, 0.8 + 0.2 * (y + SLAB) / (top + SLAB));
+      gd.set(X, y, Z, c, null);
+    }
+  }
+  // a bush or two: green, or white in flower
+  const r = rnd(x, 4, z);
+  const bush = (cx, cz, rx, ry, pal, top) => {
+    for (let i = -1; i <= N; i++) for (let j = -1; j <= N; j++) for (let y = 0; y <= Math.min(1, Math.ceil(ry * 2)); y++) {
+      const d = ((i + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - ry * 0.8) / ry) ** 2 + ((j + 0.5 - cz) / rx) ** 2;
+      const X = x * N + i, Z = z * N + j, Y = WATER + 1 + y;
+      if (d > 1 + (rnd(X, Y, Z) - 0.5) * 0.4 || gd.has(X, Y, Z)) continue;
+      if (i < 0 || j < 0 || i >= N || j >= N ? !gd.has(X, WATER, Z) : tops[i * N + j] < 0) continue; // never over the water
+      gd.set(X, Y, Z, shade(top && y > 0 ? pick(top, X, Y, Z) : pick(pal, X, Y, Z), 0.92), null);
+    }
+  };
+  if (r < 0.55) bush(1.5 + rnd(x, 1, z) * 3, 1.5 + rnd(x, 2, z) * 3, 1.6 + rnd(x, 3, z) * 1.2, 1.4 + rnd(z, 3, x), C.leaf, C.leafTop);
+  else if (r < 0.75) bush(2 + rnd(x, 1, z) * 2, 2 + rnd(x, 2, z) * 2, 2, 1.7, C.bloom, null);
+  if (r > 0.4 && r < 0.6) bush(1 + rnd(x, 5, z) * 4, 1 + rnd(x, 6, z) * 4, 1.2, 1, C.moss, C.leaf);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const X = x * N + i, Z = z * N + j, top = tops[i * N + j], q = rnd(X, 8, Z);
+    if (top < 0 || gd.has(X, top + 1, Z)) continue;
+    if (q < 0.05) gd.set(X, top + 1, Z, pick(FLOWER, X, 1, Z), null);
+    else if (q < 0.14) gd.set(X, top + 1, Z, pick(C.light, X, 2, Z), null);
   }
 }
-function ramp(vx, x, z, h, dir, meta) {
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-    const r = [i, j, 2 - i, 2 - j][dir];
-    for (let k = 0; k <= r; k++) vx.at(x, z, i, h * 3 + k, j, pick(C.path, i, k, j), meta);
+// the water and the floor of the block where there is no land
+function waterCell(gd, B, x, z) {
+  const land = landAt(B), at = (a, b) => land(a, b) || a < 0 || b < 0 || a >= B.W || b >= B.H;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const X = x * N + i, Z = z * N + j;
+    // voxels to the nearest shore, up to 9
+    let d = 9;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      if (!at(x + dx, z + dz)) continue;
+      const gx = dx < 0 ? i + 1 + (-dx - 1) * N : dx > 0 ? N - i + (dx - 1) * N : 0, gz = dz < 0 ? j + 1 + (-dz - 1) * N : dz > 0 ? N - j + (dz - 1) * N : 0;
+      d = Math.min(d, Math.max(gx, gz));
+    }
+    for (let y = -SLAB; y < 0; y++) gd.set(X, y, Z, y === -1 ? pick(C.band, X, y, Z) : y >= -3 ? pick(C.dirt, X, y, Z) : pick(C.soil, X, y, Z), null);
+    for (let y = 0; y < WATER; y++) {
+      const r = rnd(X, y, Z), top = y === WATER - 1, n = noise(X, Z, 5);
+      let c;
+      if (top && d === 1 && r < 0.55) c = pick(C.foam, X, y, Z);
+      else if (d <= 2 || d <= 4 && r < 0.5 - d * 0.08) c = pick(C.shallow, X, y, Z);
+      else c = shade(pick(C.water, X, y, Z), 0.94 + n * 0.1);
+      gd.set(X, y, Z, top ? c : shade(c, 0.86), null, 1);
+    }
   }
 }
-function tree(vx, x, z, h, meta) {
-  const b = h * 3;
-  vx.at(x, z, 1, b, 1, C.trunk[0], meta); vx.at(x, z, 1, b + 1, 1, C.trunk[1], meta);
-  for (let ly = b + 2; ly <= b + 3; ly++) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-    if (ly === b + 3 && (i !== 1 && j !== 1)) continue;
-    vx.at(x, z, i, ly, j, pick(C.leaf, x * 3 + i, ly, z * 3 + j), meta);
+// little things on the grass: tufts, flowers and pebbles, kept low so the ground stays easy to read
+function bits(gd, B, g) {
+  const y = g.h * N, meta = { k: 'cell', x: g.x, z: g.z }, at = landAt(B);
+  // not on the island's outer edge: there the bare earth shows, so the land reads apart from the bank
+  const lower = (dx, dz) => { const x = g.x + dx, z = g.z + dz, n = at(x, z); return x >= 0 && z >= 0 && x < B.W && z < B.H && (!n || n.h < g.h); };
+  const open = [lower(1, 0), lower(0, 1), lower(-1, 0), lower(0, -1)];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const X = g.x * N + i, Z = g.z * N + j, r = rnd(X, y, Z);
+    const under = gd.get(X, y - 1, Z);
+    if (!under || C.sand.includes(under.c)) { if (r < 0.03) gd.set(X, y, Z, 0xb9ad98, meta); continue; }
+    // a bushy rim where the ground drops away
+    const rim = (i === N - 1 && open[0]) || (j === N - 1 && open[1]) || (i === 0 && open[2]) || (j === 0 && open[3]);
+    if (rim && noise(X, Z, 2.5) > 0.45) {
+      gd.set(X, y, Z, pick(C.leaf, X, y, Z), meta);
+      if (r < 0.35) gd.set(X, y + 1, Z, pick(C.leafTop, X, y + 1, Z), meta);
+      continue;
+    }
+    if (r < 0.07) gd.set(X, y, Z, pick(C.light, X, y, Z), meta);
+    else if (r < 0.085) { gd.set(X, y, Z, pick(C.grass, X, y + 1, Z), meta); gd.set(X, y + 1, Z, pick(C.light, X, y, Z), meta); }
+    else if (r < 0.105) gd.set(X, y, Z, pick(FLOWER, X, y, Z), meta);
   }
-  vx.at(x, z, 1, b + 4, 1, C.leaf[3], meta);
+}
+function ramp(gd, g) {
+  const meta = { k: 'cell', x: g.x, z: g.z }, b = g.h * N;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const r = [i, j, N - 1 - i, N - 1 - j][g.ramp];
+    for (let k = 0; k <= r; k++) gd.set(g.x * N + i, b + k, g.z * N + j, k === r ? pick(C.path, i, k, j) : shade(pick(C.path, j, k, i), 0.88), meta);
+  }
+}
+// three kinds of tree, picked by place: a layered pine, a round broadleaf, a white flowering bush
+// near is how close (in cells) the start, the mailbox or a lever is: the tall ones stay away so they hide nothing
+function tree(gd, g, near = 9) {
+  const meta = { k: 'cell', x: g.x, z: g.z }, b = g.h * N, ox = g.x * N, oz = g.z * N;
+  const r = near <= 1 ? 0.9 : near <= 2 ? 0.5 + rnd(g.x, 7, g.z) * 0.35 : rnd(g.x, 7, g.z);
+  const put = (i, y, j, c) => { if (i >= 0 && i < N && j >= 0 && j < N) gd.set(ox + i, b + y, oz + j, c, meta); };
+  const ball = (cx, cy, cz, rx, ry, pal, top) => {
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      const d = ((i + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((j + 0.5 - cz) / rx) ** 2;
+      if (d > 1 + (rnd(ox + i, y, oz + j) - 0.5) * 0.35) continue;
+      put(i, y, j, top && y + 0.5 > cy + ry * 0.45 ? pick(top, ox + i, y, oz + j) : pick(pal, ox + i, y, oz + j));
+    }
+  };
+  if (r < 0.45) { // pine: a trunk and four tiers, each smaller
+    for (let y = 0; y < 3; y++) for (const [i, j] of [[2, 2], [3, 2], [2, 3], [3, 3]]) put(i, y, j, pick(C.trunk, i, y, j));
+    [[3, 2], [5, 2.4], [7, 1.8], [9, 1.25], [11, 0.7]].forEach(([y0, rad]) => {
+      for (let y = y0; y < y0 + 2; y++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const rr = rad - (y - y0) * 0.45, d = Math.hypot(i + 0.5 - 3, j + 0.5 - 3);
+        if (d <= rr + 0.35) put(i, y, j, y === y0 + 1 && d > rr - 0.7 ? shade(pick(C.pine, i, y, j), 1.15) : pick(C.pine, ox + i, y, oz + j));
+      }
+    });
+    put(2, 13, 2, C.pine[3]); put(3, 13, 3, C.pine[3]);
+  } else if (r < 0.85) { // broadleaf: a trunk with a branch and a round crown
+    for (let y = 0; y < 4; y++) { put(2, y, 3, pick(C.trunk, 0, y, 0)); put(3, y, 3, pick(C.trunk, 1, y, 0)); }
+    put(4, 4, 3, C.trunk[0]);
+    ball(3, 7.2, 3, 3.1, 3.2, C.leaf, C.leafTop);
+  } else { // a low white bush in flower
+    ball(3, 2.3, 3, 3, 2.5, C.bloom, null);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let y = 0; y < 2; y++) if (rnd(ox + i, y, oz + j) < 0.55) put(i, y, j, pick(C.leaf, ox + i, y, oz + j));
+  }
+}
+
+// the water's top layer moves a little
+const seaMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.05, map: EDGE, emissive: 0x0e3a40 });
+const sea = { mesh: null, n: 0, base: [], ph: [] };
+function waves(t) {
+  if (!sea.mesh) return;
+  const a = sea.mesh.instanceMatrix.array, s = t / 700;
+  for (let i = 0; i < sea.n; i++) if (sea.ph[i] !== null) a[i * 16 + 13] = sea.base[i] + Math.sin(s + sea.ph[i]) * 0.012 - 0.012;
+  sea.mesh.instanceMatrix.needsUpdate = true;
 }
 
 // ------------------------------------------------------------------ the scene
@@ -106,42 +272,13 @@ const scene = new THREE.Scene();
 const camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 200);
 scene.add(new THREE.HemisphereLight(0xfff3df, 0x5d8798, 1.15));
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.9);
-sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012;
 Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 60 });
 scene.add(sun, sun.target);
+// the table the block stands on: only its shadow shows
+const table = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ color: 0x1d3b30, opacity: 0.28 }));
+table.rotation.x = -Math.PI / 2; table.position.y = -SLAB * V - 0.002; table.receiveShadow = true; scene.add(table);
 
-// the sea: blocks of water that rise and fall around the island, flat sea beyond
-const SEA_Y = 0.62, SEA = [0x3f9fb3, 0x3a98ad, 0x44a6b9, 0x3c9cb0], SHORE = [0x6cc4c8, 0x63bdc3, 0x78ccce], FOAM = [0xe9f6f2, 0xd7eeea];
-const seaMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.02, map: SOFT, emissive: 0x16424b });
-const far = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), solid(0x3a98ad, 0.6));
-far.rotation.x = -Math.PI / 2; far.position.y = SEA_Y - V * 0.6; far.receiveShadow = true;
-scene.add(far);
-const sea = { mesh: null, n: 0, x: [], z: [], y0: SEA_Y - V / 2 };
-function buildSea(B) {
-  if (sea.mesh) { scene.remove(sea.mesh); sea.mesh.dispose(); }
-  const land = new Set(B.ground.map((g) => g.x + ',' + g.z));
-  const dist = (x, z) => { let d = 9; for (const g of B.ground) d = Math.min(d, Math.max(Math.abs(g.x - x), Math.abs(g.z - z))); return d; };
-  const M = 13, cols = [];
-  sea.x = []; sea.z = [];
-  for (let z = -M; z < B.H + M; z++) for (let x = -M; x < B.W + M; x++) {
-    if (land.has(x + ',' + z)) continue;
-    const d = dist(x, z);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-      const r = rnd(x * 3 + i, 5, z * 3 + j);
-      sea.x.push(x + (i + 0.5) * V); sea.z.push(z + (j + 0.5) * V);
-      cols.push(d === 1 && r < 0.3 ? pick(FOAM, i, x, j) : d <= 2 ? pick(SHORE, x * 3 + i, 1, z * 3 + j) : pick(SEA, x * 3 + i, 2, z * 3 + j));
-    }
-  }
-  const n = cols.length, m = new THREE.InstancedMesh(cube, seaMat, n), o = new THREE.Object3D(), col = new THREE.Color();
-  for (let i = 0; i < n; i++) { o.position.set(sea.x[i], sea.y0, sea.z[i]); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setHex(cols[i])); }
-  m.receiveShadow = true; sea.mesh = m; sea.n = n; scene.add(m);
-}
-function waves(t) {
-  if (!sea.mesh) return;
-  const a = sea.mesh.instanceMatrix.array, s = t / 650;
-  for (let i = 0; i < sea.n; i++) a[i * 16 + 13] = sea.y0 + Math.sin(s + sea.x[i] * 0.55 + sea.z[i] * 0.35) * 0.022 - 0.02;
-  sea.mesh.instanceMatrix.needsUpdate = true;
-}
 
 let world = null; // everything of the open island
 const G = { li: 0, B: null, at: [], pos: [0, 0], pulls: 0, hist: [], busy: false, won: false, view: 0, az: Math.PI / 4,
@@ -204,41 +341,46 @@ const B_color = (mi) => G.B.L.mechs[mi].color ?? mi;
 
 // the moving parts, built where they stand at their first position; their group moves them
 function mechGroup(m, mi) {
-  const vx = new Vox(), col = PART[m.color ?? mi], g = new THREE.Group();
-  if (m.type === 'lift') {
+  const gd = new Grid(), col = PART[m.color ?? mi], g = new THREE.Group(), deep = shade(col, 0.78);
+  const meta = (idx) => ({ k: 'mech', m: mi, idx });
+  if (m.type === 'lift') { // a metal pillar banded in its colour, a coloured rim round the top
     const tall = Math.max(...m.heights) + 1;
     m.cells.forEach(([x, z], idx) => {
-      for (let ly = -tall * 3; ly < 0; ly++) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-        if (ly < -1 && i === 1 && j === 1) continue;
-        const ring = i !== 1 || j !== 1;
-        const c = ly === -1 ? (ring ? col : pick(C.stone, i, ly, j)) : (((ly % 3) + 3) % 3 === 0 ? col : pick(C.metal, x * 3 + i, ly, z * 3 + j));
-        vx.at(x, z, i, ly, j, c, { k: 'mech', m: mi, idx });
+      for (let y = -tall * N; y < 0; y++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const ring = i === 0 || j === 0 || i === N - 1 || j === N - 1;
+        if (y < -1 && !ring) continue;
+        const band = ((y % N) + N) % N;
+        const c = y === -1 ? (ring ? col : pick(C.metal, i, y, j)) : band === 0 ? deep : band === N - 1 ? shade(pick(C.metal, x * N + i, y, z * N + j), 0.8) : pick(C.metal, x * N + i, y, z * N + j);
+        gd.set(x * N + i, y, z * N + j, c, meta(idx));
       }
     });
-  } else if (m.type === 'slide') {
+  } else if (m.type === 'slide') { // a raft of planks on a coloured keel
     m.cells.forEach(([x, z], idx) => {
-      for (let ly = -3; ly < 0; ly++) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-        const c = ly === -1 ? pick(C.wood, x * 3 + i + j, ly, z) : ly === -2 ? col : pick(C.wood, x * 3 + i, ly, z * 3 + j);
-        vx.at(x, z, i, ly, j, c, { k: 'mech', m: mi, idx });
+      for (let y = -3; y < 0; y++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const c = y === -1 ? (j % 2 ? pick(C.plank, i, 0, j) : shade(pick(C.plank, i, 1, j), 0.9)) : y === -2 ? col : pick(C.wood, x * N + i, y, z * N + j);
+        gd.set(x * N + i, y, z * N + j, c, meta(idx));
       }
     });
-  } else { // turn: pivot and arms around (0, 0), the group sits on the pivot's centre
-    const [px, pz] = m.pivot;
-    const cell = (dx, dz, idx, isPivot) => {
-      const bottom = isPivot ? -(m.h + 1) * 3 : -2;
-      for (let ly = bottom; ly < 0; ly++) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-        if (isPivot && ly < -1 && i === 1 && j === 1) continue;
+  } else { // turn: a stone pivot and plank arms with coloured sides, built around (0, 0)
+    const cell = (dx, dz, idx, pivot) => {
+      const bottom = pivot ? -(m.h + 1) * N : -3;
+      for (let y = bottom; y < 0; y++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const ring = i === 0 || j === 0 || i === N - 1 || j === N - 1;
+        if (pivot && y < -1 && !ring) continue;
         let c;
-        if (isPivot) c = ly === -1 ? (i === 1 && j === 1 ? col : pick(C.stone, i, ly, j)) : pick(ly < -m.h * 3 ? C.deep : C.stone, i, ly, j);
-        else c = ly === -1 ? pick(C.wood, dx * 3 + i + j, ly, dz) : col;
-        vx.p.push(dx - 0.5 + (i + 0.5) * V, (ly + 0.5) * V, dz - 0.5 + (j + 0.5) * V); vx.c.push(c); vx.meta.push({ k: 'mech', m: mi, idx });
+        if (pivot) c = y === -1 ? (i > 1 && i < 4 && j > 1 && j < 4 ? col : pick(C.stone, i, y, j)) : pick(y < -m.h * N ? C.soil : C.stone, i, y, j);
+        else {
+          const across = dx !== 0 ? j : i; // planks run along the arm
+          c = y === -1 ? (across === 0 || across === N - 1 ? col : across % 2 ? pick(C.plank, i, 0, j) : shade(pick(C.plank, j, 0, i), 0.9)) : y === -2 ? deep : pick(C.wood, i, y, j);
+        }
+        gd.set(dx * N - N / 2 + i, y, dz * N - N / 2 + j, c, meta(idx));
       }
     };
     cell(0, 0, 0, true);
     m.arms.forEach(([dx, dz], a) => cell(dx, dz, a + 1, false));
-    g.userData.pivot = [px, pz];
+    g.userData.pivot = m.pivot;
   }
-  const mesh = vx.mesh(); g.add(mesh); G.pickables.push(mesh);
+  const mesh = gd.mesh(); g.add(mesh); G.pickables.push(mesh);
   return g;
 }
 function placeMech(mi, k) {
@@ -254,18 +396,29 @@ function openLevel(li) {
   G.li = li; G.B = build(LEVELS[li]); G.pickables = []; G.mechGroups = []; G.levers = [];
   const B = G.B, L = B.L;
   G.at = B.mechs.map((m) => m.at || 0); G.pos = B.start.slice(); G.pulls = 0; G.hist = []; G.won = false; G.busy = false;
-  const vx = new Vox();
-  for (const g of B.ground) {
-    const meta = { k: 'cell', x: g.x, z: g.z };
-    column(vx, g.x, g.z, g.h, meta);
-    if (g.ramp >= 0) ramp(vx, g.x, g.z, g.h, g.ramp, meta);
-    if (g.tree) tree(vx, g.x, g.z, g.h, meta);
+  // the block: every cell of the island and one cell of water round it
+  const gd = new Grid(), at = landAt(B), posts = new Set();
+  B.mechs.forEach((m) => { if (m.type === 'lift') m.cells.forEach(([x, z]) => posts.add(x + ',' + z)); if (m.type === 'turn') posts.add(m.pivot.join(',')); });
+  for (let z = -1; z <= B.H; z++) for (let x = -1; x <= B.W; x++) {
+    const g = at(x, z);
+    if (g) column(gd, B, g);
+    else if (x < 0 || z < 0 || x >= B.W || z >= B.H) bankCell(gd, B, x, z);
+    else if (!posts.has(x + ',' + z)) waterCell(gd, B, x, z); // a pillar stands there: it fills its own place
   }
-  const ground = vx.mesh(); world.add(ground); G.pickables.push(ground);
-  const sm = new Vox(tiny), busy = new Set([B.goal.join(','), B.start.join(','), ...B.levers.map((l) => l.x + ',' + l.z)]);
-  for (const g of B.ground) if (!g.tree && g.ramp < 0 && !busy.has(g.x + ',' + g.z)) bits(sm, g.x, g.z, g.h, { k: 'cell', x: g.x, z: g.z });
-  const small = sm.mesh(); small.castShadow = false; world.add(small); G.pickables.push(small);
-  buildSea(B);
+  for (const g of B.ground) {
+    if (g.ramp >= 0) ramp(gd, g);
+    if (g.tree) {
+      const near = Math.min(...[B.start, B.goal, ...B.levers.map((l) => [l.x, l.z])].map(([x, z]) => Math.max(Math.abs(x - g.x), Math.abs(z - g.z))));
+      tree(gd, g, near);
+    }
+  }
+  const busy = new Set([B.goal.join(','), B.start.join(','), ...B.levers.map((l) => l.x + ',' + l.z)]);
+  for (const g of B.ground) if (!g.tree && g.ramp < 0 && !busy.has(g.x + ',' + g.z)) bits(gd, B, g);
+  const ground = gd.mesh(0, voxMat, [0, 0, 0], -SLAB); world.add(ground); G.pickables.push(ground);
+  if (sea.mesh) sea.mesh.dispose();
+  sea.mesh = gd.mesh(1, seaMat, [0, 0, 0], -SLAB); sea.mesh.castShadow = false; world.add(sea.mesh);
+  const vs = sea.mesh.userData.vox;
+  sea.n = vs.length; sea.base = vs.map((v) => (v.y + 0.5) * V); sea.ph = vs.map((v) => (v.y === WATER - 1 ? v.x * 0.09 + v.z * 0.06 : null));
   B.mechs.forEach((m, mi) => { const g = mechGroup(L.mechs[mi], mi); G.mechGroups.push(g); world.add(g); placeMech(mi, G.at[mi]); });
   B.levers.forEach((lv, i) => { const g0 = B.ground.find((g) => g.x === lv.x && g.z === lv.z); const g = lever(lv.x, lv.z, g0.h, lv.mechs, i); G.levers.push(g); world.add(g); });
   const goal = surface(B, G.at).get(B.goal.join(','));
@@ -279,6 +432,8 @@ function openLevel(li) {
   for (let v = 0; v < 4; v++) { const az = Math.PI / 4 + v * Math.PI / 2, d = sx * Math.sin(az) + sz * Math.cos(az); if (d > bestDot + 1e-6) { bestDot = d; best = v; } }
   G.view = best; G.az = Math.PI / 4 + best * Math.PI / 2;
   sun.position.copy(G.center).add(new THREE.Vector3(-6, 14, 8)); sun.target.position.copy(G.center);
+  const reach = Math.max(B.W, B.H) / 2 + 2.5;
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach }); sun.shadow.camera.updateProjectionMatrix();
   fit();
   hud();
 }
@@ -291,12 +446,13 @@ const EL = 0.66;
 // how far the island reaches from its middle, on screen, seen from this side
 function extent(B, az) {
   if (!B.cols) { // each column's top and bottom (trees and the tallest place a part goes count too)
-    B.cols = B.ground.map((g) => [g.x, g.z, g.h + (g.tree ? 1.6 : 0.6)]);
-    B.mechs.forEach((m) => m.states.flat().forEach((c) => B.cols.push([c.x, c.z, c.h + 0.6])));
+    B.cols = B.ground.map((g) => [g.x, g.z, g.h + (g.tree ? 2.4 : 0.6), 0.3]);
+    B.mechs.forEach((m) => m.states.flat().forEach((c) => B.cols.push([c.x, c.z, c.h + 0.6, 0.3])));
+    for (const [x, z] of [[-1, -1], [B.W, -1], [-1, B.H], [B.W, B.H]]) B.cols.push([x, z, SEA_Y + 0.9, -SLAB * V]); // the block's corners and its bank
   }
   const s = Math.sin(az), c = Math.cos(az), se = Math.sin(EL), ce = Math.cos(EL);
   const r = [Infinity, -Infinity, Infinity, -Infinity]; // left, right, bottom, top on screen
-  for (const [cx, cz, top] of B.cols) for (const x of [cx, cx + 1]) for (const z of [cz, cz + 1]) for (const y of [0.3, top]) {
+  for (const [cx, cz, top, bot] of B.cols) for (const x of [cx, cx + 1]) for (const z of [cz, cz + 1]) for (const y of [bot, top]) {
     const px = x - G.center.x, py = y - G.center.y, pz = z - G.center.z;
     const sx = px * c - pz * s, sy = -se * s * px + ce * py - se * c * pz;
     r[0] = Math.min(r[0], sx); r[1] = Math.max(r[1], sx); r[2] = Math.min(r[2], sy); r[3] = Math.max(r[3], sy);
@@ -568,4 +724,9 @@ if (matchMedia('(pointer: coarse)').matches) $('#turn-tip').textContent = 'ì„¬ ë
 // the menu floats over the first island
 openLevel(0);
 showMenu();
-window.GAME = { G, play, walkTo, pullLever, undo, turnView, LEVELS, snap: (type, q) => { renderer.render(scene, camera); return canvas.toDataURL(type, q); } };
+window.GAME = { G, play, walkTo, pullLever, undo, turnView, LEVELS,
+  // for tests: what a tap at a point of the page lands on, and where a cell's top is on the page
+  hitAt: (x, y) => hit({ clientX: x, clientY: y }),
+  setView: (v) => { G.view = v; G.az = Math.PI / 4 + v * Math.PI / 2; aim(); },
+  screenOf: (x, z, h) => { const v = new THREE.Vector3(x + 0.5, h, z + 0.5).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+  snap: (type, q) => { renderer.render(scene, camera); return canvas.toDataURL(type, q); } };
