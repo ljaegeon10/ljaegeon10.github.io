@@ -66,6 +66,7 @@ input:focus { border-color: #2b7fff; background: #fff; outline: none; }
 .code { font-size: 34px; font-weight: 900; letter-spacing: .18em; line-height: 1.1; }
 .room-card h2 { margin: 0; font-size: 15px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; }
 .room-card h2 small { font-weight: 500; color: var(--ink-2); font-size: 13px; }
+.howto { margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); background: #f4f8fb; border-radius: 12px; padding: 9px 12px; }
 .chars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .ch { text-align: left; padding: 12px 12px 10px; border-radius: 16px; border: 2px solid var(--line); background: #fbfdff; display: flex; flex-direction: column; gap: 4px; }
 .ch[aria-pressed="true"] { border-color: var(--ink); background: #fff8e6; box-shadow: 0 3px 0 var(--ink); }
@@ -132,6 +133,23 @@ input:focus { border-color: #2b7fff; background: #fff; outline: none; }
 .mate.down .bar i { background: #fbbf24; }
 .mate.out { opacity: .5; }
 .mate span { width: 70px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* the bag (what you picked up) and the three pieces of gear you can make from it */
+#craft { display: flex; gap: 6px; pointer-events: auto; }
+.cr { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px 5px; border-radius: 12px; color: #fff;
+  background: rgba(15, 30, 45, .62); box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); }
+.cr .nm { font-size: 12px; font-weight: 800; white-space: nowrap; }
+.cr .st { font-size: 11px; letter-spacing: 1px; color: #ffd84a; line-height: 1; }
+.cr .need { font-size: 15px; line-height: 1.2; display: flex; gap: 3px; }
+.cr .need span { opacity: .3; filter: grayscale(1); }
+.cr .need span.have { opacity: 1; filter: none; }
+.cr .kk { font-size: 10px; opacity: .7; }
+.cr.ready { background: rgba(214, 140, 20, .9); box-shadow: 0 0 0 2px #ffe08a, 0 0 14px rgba(255, 200, 80, .7); animation: ready 1s ease-in-out infinite alternate; }
+.cr.max { opacity: .75; }
+@keyframes ready { to { box-shadow: 0 0 0 2px #fff3c4, 0 0 22px rgba(255, 200, 80, .95); } }
+#bag { display: flex; gap: 4px; }
+#bag span { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 19px; background: rgba(15, 30, 45, .5); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .25); }
+#bag span:empty { opacity: .55; }
+.got { position: fixed; pointer-events: none; font-weight: 800; font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); animation: num .9s ease-out forwards; white-space: nowrap; }
 #skills { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
 .sk { position: relative; width: 62px; height: 62px; border-radius: 16px; background: rgba(15, 30, 45, .66); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; overflow: hidden; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
 .sk .k { position: absolute; top: 4px; left: 6px; font-size: 11px; font-weight: 800; opacity: .8; }
@@ -156,7 +174,7 @@ input:focus { border-color: #2b7fff; background: #fff; outline: none; }
 .tb[data-k="2"] { width: 68px; height: 68px; right: calc(max(22px, env(safe-area-inset-right)) + 22px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 112px); font-size: 13px; }
 .tb .l { position: relative; z-index: 1; padding: 0 4px; }
 body.touch #skills { display: none; }
-body.touch #mine { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 44px); width: 200px; }
+body.touch #mine { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 44px); width: 240px; }
 body:not(.touch) #touch { display: none; }
 
 /* results */
@@ -185,7 +203,7 @@ body:not(.touch) #touch { display: none; }
   .hud-top { max-width: calc(100% - 210px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .chip.warn, #feed li, .num { animation: none; }
+  .chip.warn, #feed li, .num, .cr.ready, .got { animation: none; }
 }
 </style>
 </head>
@@ -215,6 +233,7 @@ body:not(.touch) #touch { display: none; }
     </header>
     <h2>캐릭터</h2>
     <div id="chars" class="chars"></div>
+    <p class="howto">섬에 떨어진 재료를 밟으면 주워요. 재료 두 개를 모으면 무기, 옷, 신발을 한 단계씩 만들 수 있어요(키 1, 2, 3 또는 버튼). 우유는 체력을 채워 줘요. 탈락하면 가방 속 재료를 떨어뜨려요.</p>
     <h2>팀 <small>다른 팀 칸을 누르면 그 팀으로 옮겨요</small></h2>
     <div id="teams" class="teams"></div>
     <footer class="room-foot" id="foot"></footer>
@@ -226,7 +245,7 @@ body:not(.touch) #touch { display: none; }
   <div class="hud-top"><span id="zoneInfo" class="chip"></span><span id="left" class="chip"></span><span id="outside" class="chip warn" hidden>구역 밖이에요! 안으로 들어가세요</span></div>
   <canvas id="mini" width="240" height="240"></canvas>
   <ul id="feed"></ul>
-  <div id="mine"><div class="mine-hp"><i></i><b></b></div><div id="mates"></div></div>
+  <div id="mine"><div id="craft"></div><div id="bag" aria-label="가방"></div><div class="mine-hp"><i></i><b></b></div><div id="mates"></div></div>
   <div id="skills"></div>
   <div id="banner"></div>
   <button id="spec" class="btn small" type="button" hidden>다른 친구 보기</button>

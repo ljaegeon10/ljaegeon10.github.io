@@ -20,6 +20,8 @@ const CH_INFO = [
   { role: '빠르게 쏘고 팀을 돌보는 지원형', color: 0xff5fa2, moves: [['물감총', '작은 물감 방울을 빠르게 쏴요'], ['웅덩이', '밟은 친구가 느려지고 조금씩 피해를 받아요'], ['응원', '주변 팀원의 체력을 채워요']] },
 ];
 const KEYS = ['클릭', 'Q', 'E'];
+// what lies on the island: the six materials and milk (picked up by walking over them)
+const LOOT = [['고무줄', 0xff6b6b, '➰'], ['물병', 0x4cc9f0, '🧴'], ['천 조각', 0xc08497, '🧵'], ['솜', 0xf4f4f4, '☁️'], ['스프링', 0x9aa5b1, '🌀'], ['물감통', 0xffb703, '🎨'], ['우유', 0xffffff, '🥛']];
 const P_R = 0.45;
 const ST = { alive: 0, down: 1, out: 2, spec: 3 };
 
@@ -28,8 +30,9 @@ const G = {
   you: 0, code: '', host: 0, phase: 'home', map: null, CH: null, zone: null, zoneDef: null,
   players: new Map(),     // id -> player
   shots: new Map(), effects: [], spec: 0, built: false, round: 0,
+  rules: null, ground: new Map(),
 };
-const me = { x: 0, z: 0, f: 0, snap: 0, faceUntil: 0, sendT: 0, cd: [0, 0, 0], aimX: 0, aimZ: 0, mouse: false };
+const me = { x: 0, z: 0, f: 0, snap: 0, faceUntil: 0, sendT: 0, cd: [0, 0, 0], aimX: 0, aimZ: 0, mouse: false, mats: [], gear: [0, 0, 0] };
 const now = () => performance.now() / 1000;
 
 // ------------------------------------------------------------------------------------------ network
@@ -62,7 +65,7 @@ function onMsg(m) {
     case 'pong': Net.ping = Math.round(performance.now() - m.c); $('#ping').textContent = `${Net.ping}ms`; break;
     case 'err': if (G.phase === 'home') homeMsg(m.msg); else toast(m.msg); break;
     case 'hi':
-      G.you = m.you; G.code = m.code; G.map = m.map; G.CH = m.ch; G.zoneDef = m.zone;
+      G.you = m.you; G.code = m.code; G.map = m.map; G.CH = m.ch; G.zoneDef = m.zone; G.rules = m.items;
       if (!G.built) buildWorld(m.map);
       history.replaceState(null, '', `?room=${m.code}${qs.get('server') ? '&server=' + encodeURIComponent(qs.get('server')) : ''}`);
       homeMsg('');
@@ -72,6 +75,7 @@ function onMsg(m) {
     case 's': onState(m); break;
     case 'ev': for (const e of m.e) onEvent(e); break;
     case 'end': onEnd(m); break;
+    case 'inv': me.mats = m.m; me.gear = m.g; renderGear(); break;
   }
 }
 
@@ -272,7 +276,7 @@ function player(id, name, team, ch, bot, state) {
   if (typeof state === 'string') p.state = ST[state] ?? 0;
   return p;
 }
-const maxHp = (p) => (G.CH ? G.CH[p.ch].hp : 100);
+const maxHp = (p) => p.mhp || (G.CH ? G.CH[p.ch].hp : 100);
 const isFoe = (p) => { const mine = G.players.get(G.you); return mine && p.team !== mine.team; };
 
 // ------------------------------------------------------------------------------------------ room (lobby)
@@ -378,7 +382,10 @@ function onGo(m) {
     p.x = p.rx = x; p.z = p.rz = z; p.buf = [];
     if (id === G.you) { me.x = x; me.z = z; me.snap = snap; me.cd = [0, 0, 0]; }
   }
-  for (const p of G.players.values()) { ensureChar(p); p.hp = maxHp(p); }
+  for (const p of G.players.values()) { p.mhp = 0; ensureChar(p); p.hp = maxHp(p); }
+  me.mats = []; me.gear = [0, 0, 0];
+  for (const [iid, kind, x, z] of m.items || []) addLoot(iid, kind, x, z);
+  renderGear();
   G.spec = 0;
   setupSkills();
   show('hud');
@@ -388,6 +395,8 @@ function onGo(m) {
   else flashBanner('시작!', '팀원과 붙어 다니세요. 쓰러져도 팀원이 일으켜 줄 수 있어요.', 2600);
 }
 function clearRound() {
+  for (const it of G.ground.values()) scene.remove(it.mesh);
+  G.ground.clear();
   for (const s of G.shots.values()) scene.remove(s.mesh);
   G.shots.clear();
   for (const e of G.effects) e.end?.();
@@ -399,11 +408,11 @@ function onState(m) {
   if (G.phase !== 'play') return;
   const t = now();
   G.zone = m.z;
-  for (const [id, x, z, f, hp, st, flags, extra, revive] of m.p) {
+  for (const [id, x, z, f, hp, st, flags, extra, revive, mhp] of m.p) {
     const p = G.players.get(id);
     if (!p) continue;
     const was = p.state;
-    p.hp = hp; p.state = st; p.flags = flags; p.extra = extra; p.revive = revive;
+    p.hp = hp; p.state = st; p.flags = flags; p.extra = extra; p.revive = revive; p.mhp = mhp;
     if (id !== G.you) {
       p.buf.push({ t, x, z, f });
       if (p.buf.length > 12) p.buf.shift();
@@ -503,6 +512,19 @@ function onEvent(e) {
     const [, id, src] = e;
     const p = nameOf(id), s = nameOf(src);
     if (p) { feed(s ? [s, ' → ', p, ' 탈락시킴'] : [p, ' 탈락']); splash(p.rx, p.rz, 1.4, TEAM[Math.max(0, p.team)][1], 20); }
+  } else if (k === 'item+') {
+    const [, iid, kind, x, z] = e;
+    addLoot(iid, kind, x, z);
+  } else if (k === 'item-') {
+    const [, iid, pid, kind] = e;
+    const it = G.ground.get(iid);
+    if (it) { scene.remove(it.mesh); G.ground.delete(iid); }
+    if (pid === G.you && kind !== 6) { const p = G.players.get(pid); if (p) got(p, `+${LOOT[kind][2]} ${LOOT[kind][0]}`); }
+  } else if (k === 'craft') {
+    const [, id, slot, tier] = e;
+    const p = G.players.get(id);
+    if (p) ringFx(p.rx, p.rz, 1.6, 0xffd84a, 0.6);
+    if (id === G.you && G.rules) flashBanner(`${G.rules.slots[slot]} ${tier}단계!`, gearLine(slot, tier), 1600);
   } else if (k === 'team_out') {
     const team = e[1];
     const left = teamsLeft();
@@ -619,6 +641,92 @@ function num(p, text, cls) {
   setTimeout(() => d.remove(), 820);
 }
 
+// ------------------------------------------------------------------------------------------ things on the ground, gear
+const LOOT_GEO = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+const lootMats = LOOT.map(([, c]) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.25 }));
+function addLoot(iid, kind, x, z) {
+  if (G.ground.has(iid) || !LOOT[kind]) return;
+  const mesh = new THREE.Mesh(LOOT_GEO, lootMats[kind]);
+  mesh.castShadow = true;
+  if (kind === 6) mesh.scale.set(0.8, 1.25, 0.8);
+  mesh.position.set(x, 0.45, z);
+  scene.add(mesh);
+  G.ground.set(iid, { mesh, kind, x, z, ph: (iid * 1.7) % 6.28 });
+}
+function gearLine(slot, tier) {
+  const R = G.rules;
+  if (slot === 0) return `공격 피해 +${Math.round((R.dmg[tier] - 1) * 100)}%`;
+  if (slot === 1) return `최대 체력 +${R.hp[tier]}`;
+  return `이동 속도 +${Math.round((R.spd[tier] - 1) * 100)}%`;
+}
+function canCraft(slot) {
+  const R = G.rules, tier = me.gear[slot];
+  if (!R || tier >= 3) return false;
+  const left = [...me.mats];
+  for (const need of R.recipes[slot][tier]) { const i = left.indexOf(need); if (i < 0) return false; left.splice(i, 1); }
+  return true;
+}
+function craft(slot) {
+  const p = G.players.get(G.you);
+  if (!p || G.phase !== 'play' || p.state !== ST.alive) return;
+  if (!canCraft(slot)) { if (me.gear[slot] < 3) toast('재료가 모자라요. 섬에서 더 주워 오세요.'); return; }
+  Net.send({ t: 'craft', slot });
+}
+function renderGear() {
+  const R = G.rules;
+  if (!R) return;
+  const craftEl = $('#craft');
+  if (craftEl.children.length !== 3) {
+    craftEl.replaceChildren(...R.slots.map((name, slot) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cr';
+      b.innerHTML = '<span class="nm"></span><span class="st"></span><span class="need"></span><span class="kk"></span>';
+      $('.nm', b).textContent = name;
+      $('.kk', b).textContent = String(slot + 1);
+      b.onclick = () => craft(slot);
+      return b;
+    }));
+  }
+  [...craftEl.children].forEach((b, slot) => {
+    const tier = me.gear[slot];
+    $('.st', b).textContent = '★'.repeat(tier) + '☆'.repeat(3 - tier);
+    const need = $('.need', b);
+    need.replaceChildren();
+    if (tier < 3) {
+      const left = [...me.mats];
+      for (const k of R.recipes[slot][tier]) {
+        const s = document.createElement('span');
+        s.textContent = LOOT[k][2];
+        const i = left.indexOf(k);
+        if (i >= 0) { s.className = 'have'; left.splice(i, 1); }
+        need.append(s);
+      }
+    } else need.textContent = '완성';
+    const ready = canCraft(slot);
+    b.classList.toggle('ready', ready);
+    b.classList.toggle('max', tier >= 3);
+    b.title = tier < 3 ? `${R.slots[slot]} ${tier + 1}단계 만들기 (${R.recipes[slot][tier].map((k) => LOOT[k][0]).join(' + ')}): ${gearLine(slot, tier + 1)}` : `${R.slots[slot]} 완성: ${gearLine(slot, 3)}`;
+    b.setAttribute('aria-label', b.title);
+  });
+  const bag = $('#bag');
+  bag.replaceChildren(...Array.from({ length: R.bag }, (_, i) => {
+    const s = document.createElement('span');
+    const k = me.mats[i];
+    if (k !== undefined) { s.textContent = LOOT[k][2]; s.title = LOOT[k][0]; }
+    return s;
+  }));
+}
+function got(p, text) {
+  const [sx, sy, ok] = screenOf(p.rx, 2.6, p.rz);
+  if (!ok) return;
+  const d = document.createElement('div');
+  d.className = 'got';
+  d.textContent = text;
+  d.style.left = `${sx}px`; d.style.top = `${sy - 16}px`;
+  $('#labels').append(d);
+  setTimeout(() => d.remove(), 920);
+}
+
 // ------------------------------------------------------------------------------------------ HUD
 function banner(title, sub = '') {
   const b = $('#banner');
@@ -670,6 +778,7 @@ function hud(t) {
   $('#left').textContent = `남은 팀 ${teamsLeft()}`;
   const mx = maxHp(mine);
   $('#skills').style.visibility = mine.state === ST.alive ? '' : 'hidden';
+  $('#craft').style.opacity = mine.state === ST.alive ? '' : '.4';
   $('#touch').style.visibility = mine.state === ST.alive || mine.state === ST.down ? '' : 'hidden';
   const frac = mine.state === ST.down ? mine.extra / 100 : mine.state === ST.alive ? mine.hp / mx : 0;
   $('.mine-hp i').style.transform = `scaleX(${Math.max(0, frac)})`;
@@ -755,7 +864,7 @@ function moveMe(dt, t) {
   const p = G.players.get(G.you);
   if (!p || G.phase !== 'play' || !(p.state === ST.alive || p.state === ST.down)) return;
   const [mx, mz] = moveVec();
-  const spd = G.CH[p.ch].spd * (p.flags & 1 ? 0.4 : 1) * (p.state === ST.down ? 0.35 : 1);
+  const spd = G.CH[p.ch].spd * (G.rules ? G.rules.spd[me.gear[2]] : 1) * (p.flags & 1 ? 0.4 : 1) * (p.state === ST.down ? 0.35 : 1);
   if (mx || mz) {
     [me.x, me.z] = resolve(me.x + mx * spd * dt, me.z + mz * spd * dt);
     p.walking = true;
@@ -853,6 +962,7 @@ addEventListener('keydown', (e) => {
     if (document.body.classList.contains('touch')) useTouch(false);
     cast(e.code === 'KeyQ' ? 1 : 2, me.aimX, me.aimZ);
   }
+  if (!e.repeat && /^Digit[123]$/.test(e.code)) craft(+e.code.slice(5) - 1);
   if (e.code === 'Space') { e.preventDefault(); cast(0, me.mouse ? me.aimX : null, me.mouse ? me.aimZ : null); }
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -1047,6 +1157,7 @@ function frame(ms) {
   });
   drawChars(t, dt);
   drawZone();
+  for (const it of G.ground.values()) { it.mesh.position.y = 0.45 + Math.sin(t * 2.4 + it.ph) * 0.08; it.mesh.rotation.y = t * 1.2 + it.ph; }
   // the camera: follows you (or whoever you're watching); slowly circles the island in the room
   const mine = G.players.get(G.you);
   let fx = 0, fz = 0, dist = 1;
@@ -1126,4 +1237,5 @@ function toast(s) {
   toast.t = setTimeout(() => el.classList.remove('on'), 2600);
 }
 if (matchMedia('(pointer: coarse)').matches) useTouch(true);
+if (qs.get('server')) window.__arena = { G, me };   // a test server: let a test look inside
 show('home');
