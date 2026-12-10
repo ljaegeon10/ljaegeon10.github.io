@@ -397,6 +397,7 @@ function openLevel(li) {
   G.li = li; G.B = build(LEVELS[li]); G.pickables = []; G.mechGroups = []; G.levers = [];
   const B = G.B, L = B.L;
   G.at = B.mechs.map((m) => m.at || 0); G.pos = B.start.slice(); G.pulls = 0; G.hist = []; G.won = false; G.busy = false;
+  G.zoom = 1; G.fx = 0; G.fz = 0; zoomUi(); // all in view, nothing panned
   // the block: every cell of the island and one cell of water round it
   const gd = new Grid(), at = landAt(B), posts = new Set();
   B.mechs.forEach((m) => { if (m.type === 'lift') m.cells.forEach(([x, z]) => posts.add(x + ',' + z)); if (m.type === 'turn') posts.add(m.pivot.join(',')); });
@@ -467,9 +468,38 @@ function frame3d() {
   const [l, rt, b, t] = extent(B, G.az), barTop = w < 560 ? 76 : 70, barBot = w < 560 ? 120 : 80;
   const k = Math.max((rt - l) * 1.12 / w, (t - b) * 1.1 / Math.max(120, h - barTop - barBot)); // world units per pixel
   const mx = (l + rt) / 2, my = (b + t) / 2 - k * (barBot - barTop) / 2;
-  camera.left = mx - (k * w) / 2; camera.right = mx + (k * w) / 2;
-  camera.bottom = my - (k * h) / 2; camera.top = my + (k * h) / 2;
+  // zoomed in, the view centres on a spot of the island (fx, fz from its middle), so turning keeps it;
+  // the spot stays where the zoomed view still lies inside the whole island's frame
+  const z = G.zoom || 1, kz = k / z, lx = (k * w / 2) * (1 - 1 / z), ly = (k * h / 2) * (1 - 1 / z);
+  let [cx, cy] = toScreen(G.fx || 0, G.fz || 0);
+  cx = Math.max(mx - lx, Math.min(mx + lx, cx)); cy = Math.max(my - ly, Math.min(my + ly, cy));
+  [G.fx, G.fz] = toWorld(cx, cy); G.kfit = k; G.kz = kz;
+  camera.left = cx - (kz * w) / 2; camera.right = cx + (kz * w) / 2;
+  camera.bottom = cy - (kz * h) / 2; camera.top = cy + (kz * h) / 2;
   camera.updateProjectionMatrix();
+}
+// a flat step on the island to where it shows on screen (in world units), and back
+function toScreen(px, pz) { const s = Math.sin(G.az), c = Math.cos(G.az), se = Math.sin(EL); return [px * c - pz * s, -se * (s * px + c * pz)]; }
+function toWorld(sx, sy) { const s = Math.sin(G.az), c = Math.cos(G.az), t = -sy / Math.sin(EL); return [c * sx + s * t, -s * sx + c * t]; }
+const ZMAX = 4;
+// zoom to z, keeping what is under the page point (px, py) where it is
+function zoomTo(z, px = innerWidth / 2, py = innerHeight / 2) {
+  if (!G.B) return;
+  z = Math.max(1, Math.min(ZMAX, z));
+  const [ox, oy] = toScreen(G.fx, G.fz), was = G.kz, now = G.kfit / z, dx = px - innerWidth / 2, dy = innerHeight / 2 - py;
+  G.zoom = z; [G.fx, G.fz] = toWorld(ox + dx * (was - now), oy + dy * (was - now));
+  aim(); zoomUi();
+}
+// move the view as if the island were dragged by (dx, dy) pixels
+function panBy(dx, dy) {
+  if (!G.B || G.zoom <= 1) return;
+  const [ox, oy] = toScreen(G.fx, G.fz);
+  [G.fx, G.fz] = toWorld(ox - dx * G.kz, oy + dy * G.kz);
+  aim();
+}
+function zoomUi() {
+  $('#zoom-in').disabled = G.zoom >= ZMAX - 1e-3;
+  $('#zoom-out').disabled = G.zoom <= 1 + 1e-3;
 }
 function fit() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -605,17 +635,49 @@ function hit(ev) {
   if (m.k === 'cell') { const l = G.B.levers.findIndex((lv) => lv.x === m.x && lv.z === m.z); if (l >= 0) return { k: 'lever', l }; }
   return m;
 }
-let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, drag: false }; canvas.setPointerCapture(e.pointerId); });
+// zoomed in, a drag moves the view instead; two fingers spread to zoom and move to slide the view
+let down = null, pinch = null;
+const pts = new Map();
+const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+const middle = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+canvas.addEventListener('pointerdown', (e) => {
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* a pointer that is already gone */ }
+  if (pts.size === 1) down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, drag: false, pan: false };
+  else if (pts.size === 2) { down = null; pinch = { d: spread(), m: middle() }; marker.visible = false; }
+});
 canvas.addEventListener('pointermove', (e) => {
-  if (down) { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.drag = true; return; }
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch) {
+    if (pts.size < 2) return;
+    const d = spread(), m = middle();
+    if (pinch.d > 0 && d > 0) zoomTo(G.zoom * d / pinch.d, m.x, m.y);
+    panBy(m.x - pinch.m.x, m.y - pinch.m.y);
+    pinch = { d, m };
+    return;
+  }
+  if (down) {
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10) down.drag = true;
+    if (down.drag && (G.zoom > 1.001 || down.pan)) { panBy(e.clientX - down.lx, e.clientY - down.ly); down.pan = true; }
+    down.lx = e.clientX; down.ly = e.clientY;
+    return;
+  }
   if (e.pointerType !== 'mouse' || G.busy || G.won || !G.B) return;
   hover(hit(e));
 });
+const lift = (e) => { pts.delete(e.pointerId); if (pinch && pts.size < 2) { pinch = null; down = null; } };
+canvas.addEventListener('pointercancel', (e) => { lift(e); down = null; });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (!$('#hud').hidden) zoomTo(G.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.0015)), e.clientX, e.clientY);
+}, { passive: false });
+// Safari zooms the whole page on its own pinch gestures; the island takes them instead
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(t, (e) => e.preventDefault(), { passive: false });
 canvas.addEventListener('pointerup', (e) => {
-  if (!down) return;
+  const wasPinch = !!pinch; lift(e);
+  if (!down || wasPinch) return;
   const d = down; down = null;
-  if (d.drag) { const dx = e.clientX - d.x; if (Math.abs(dx) > 50) turnView(dx > 0 ? -1 : 1); return; }
+  if (d.drag) { const dx = e.clientX - d.x; if (!d.pan && Math.abs(dx) > 50) turnView(dx > 0 ? -1 : 1); return; }
   const t = hit(e);
   if (!t || !G.B) return;
   if (t.k === 'lever') pullLever(t.l);
@@ -720,16 +782,21 @@ $('#reset').addEventListener('click', () => { if (!G.busy) play(G.li); });
 $('#undo').addEventListener('click', undo);
 $('#rot-l').addEventListener('click', () => turnView(-1));
 $('#rot-r').addEventListener('click', () => turnView(1));
+$('#zoom-in').addEventListener('click', () => zoomTo(G.zoom * 1.5));
+$('#zoom-out').addEventListener('click', () => zoomTo(G.zoom / 1.5));
 addEventListener('keydown', (e) => {
   if ($('#hud').hidden) return;
   if (e.key === 'q' || e.key === 'Q') turnView(-1);
   else if (e.key === 'e' || e.key === 'E') turnView(1);
   else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') undo();
   else if (e.key === 'r' || e.key === 'R') { if (!G.busy) play(G.li); }
+  else if (e.key === '+' || e.key === '=') zoomTo(G.zoom * 1.5);
+  else if (e.key === '-' || e.key === '_') zoomTo(G.zoom / 1.5);
+  else if (e.key === '0') zoomTo(1);
   else if (e.key === 'Escape') showMenu();
 });
 
-if (matchMedia('(pointer: coarse)').matches) $('#turn-tip').textContent = '섬 돌리기: 화면을 옆으로 밀기';
+if (matchMedia('(pointer: coarse)').matches) $('#turn-tip').textContent = '섬 돌리기: 화면을 옆으로 밀기 · 확대: 두 손가락';
 // the menu floats over the first island
 openLevel(0);
 showMenu();

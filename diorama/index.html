@@ -72,6 +72,7 @@ button:focus-visible { outline: 3px solid #3fb8af; outline-offset: 2px; }
 .tools { display: flex; gap: 6px; padding: 6px; flex: none; }
 .tools .btn { min-width: 44px; height: 44px; padding: 0 12px; font-size: 18px; }
 .tools .btn span { font-size: 13px; }
+@media (pointer: coarse) { .tools .zoom { display: none; } } /* on touch, two fingers zoom */
 .bottom { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100% - 32px)); padding: 12px 18px; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
 #hint { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 #pulls { flex: none; font-size: 13px; font-weight: 800; white-space: nowrap; }
@@ -111,7 +112,7 @@ button:focus-visible { outline: 3px solid #3fb8af; outline-offset: 2px; }
     <p>레버를 당겨 기둥을 올리고, 다리를 돌리고, 발판을 밀어 길을 이으세요. 우체부가 우체통까지 가면 배달 완료예요.</p>
     <div id="levels"></div>
     <div class="acct" id="acct"></div>
-    <div class="menu-foot"><span id="turn-tip">섬 돌리기: Q, E 키 또는 화면을 옆으로 밀기</span><a href="../">게임 라이브러리</a></div>
+    <div class="menu-foot"><span id="turn-tip">섬 돌리기: Q, E 키 또는 옆으로 끌기 · 확대: 휠</span><a href="../">게임 라이브러리</a></div>
   </div>
 </section>
 
@@ -121,6 +122,8 @@ button:focus-visible { outline: 3px solid #3fb8af; outline-offset: 2px; }
     <div class="tools card">
       <button class="btn" id="rot-l" aria-label="섬 왼쪽으로 돌리기" title="왼쪽으로 돌리기 (Q)">⟲</button>
       <button class="btn" id="rot-r" aria-label="섬 오른쪽으로 돌리기" title="오른쪽으로 돌리기 (E)">⟳</button>
+      <button class="btn zoom" id="zoom-out" aria-label="축소" title="축소 (-)" disabled>－</button>
+      <button class="btn zoom" id="zoom-in" aria-label="확대" title="확대 (+, 휠)">＋</button>
       <button class="btn" id="undo" title="되돌리기 (Z)">↶ <span>되돌리기</span></button>
       <button class="btn" id="reset" title="처음부터 (R)">↺ <span>처음부터</span></button>
     </div>
