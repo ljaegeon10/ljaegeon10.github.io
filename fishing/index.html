@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>잔물결 낚시터</title>
 <meta name="description" content="작은 섬에서 느긋하게 낚시만 하는 복셀 게임. 물고기 120종, 열 가지 이벤트, 저절로 흘러나오는 음악.">
 <meta name="theme-color" content="#cfe6ea">
@@ -23,7 +23,7 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky); -webkit-tap-highlight-color: transparent; }
-  body { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  body { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible, input:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }

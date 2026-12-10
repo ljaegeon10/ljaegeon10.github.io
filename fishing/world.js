@@ -658,7 +658,7 @@ export function init(cv, frameFn) {
 export function frameFor(zoom = 1, lift = 0) { G.zoom = zoom; G.lift = lift; fit(); }
 /** zoom in (d > 0) or out; past the closest view it goes into first person, and any zoom out comes back */
 export function zoomBy(d) {
-  if (Z.fpT) { if (d < 0) { Z.fpT = 0; Z.yaw = 0; Z.pitch = 0; } return; }
+  if (Z.fpT) { if (d < -0.03) { Z.fpT = 0; Z.yaw = 0; Z.pitch = 0; } return; }
   if (Z.t >= 1 && d > 0) { Z.push += d; if (Z.push > 0.3) { Z.fpT = 1; Z.push = 0; } return; }
   Z.push = 0; Z.t = Math.max(0, Math.min(1, Z.t + d));
 }

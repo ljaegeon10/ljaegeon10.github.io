@@ -428,26 +428,45 @@ $('#c-release').addEventListener('click', () => keep(false));
 // reeling: press anywhere on the screen, the big button or the space bar
 const modalOpen = () => [...document.querySelectorAll('.modal')].some((m) => !m.hidden);
 addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' && !e.isPrimary) return;
   if (F.state === 'reeling' && (!e.target.closest('button, .acct-back') || e.target.closest('#action'))) { reelPress(); e.preventDefault(); }
   else if (F.state === 'bite' && e.target.id === 'view') hook();
 });
 
 // ------------------------------------------------------------------ zoom: wheel, two fingers, the buttons, + and -; all the way in is first person
 const view = $('#view'), touches = new Map();
-let pinch = 0, fpWas = false;
-view.addEventListener('wheel', (e) => { e.preventDefault(); W.zoomBy(Math.max(-0.25, Math.min(0.25, -e.deltaY * (e.deltaMode ? 0.04 : 0.0012)))); }, { passive: false });
-view.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = 0; });
+let fpWas = false;
+// the wheel; a trackpad pinch arrives as a wheel with ctrl held and small steps
+view.addEventListener('wheel', (e) => { e.preventDefault(); W.zoomBy(Math.max(-0.25, Math.min(0.25, -e.deltaY * (e.deltaMode ? 0.04 : e.ctrlKey ? 0.012 : 0.0012)))); }, { passive: false });
+// one finger (or the mouse) dragging looks around in first person
+view.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
 view.addEventListener('pointermove', (e) => {
   const t = touches.get(e.pointerId); if (!t) return;
   const dx = e.clientX - t.x, dy = e.clientY - t.y;
   t.x = e.clientX; t.y = e.clientY;
-  if (touches.size === 2) {
-    const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch) W.zoomBy((d - pinch) * 0.004);
-    pinch = d;
-  } else if (touches.size === 1) W.look(dx, dy);
+  if (touches.size === 1 && !pinchD) W.look(dx, dy);
 });
-const lift = (e) => { touches.delete(e.pointerId); pinch = 0; };
+const lift = (e) => { touches.delete(e.pointerId); };
+// two fingers anywhere on the game pinch the view in and out, the way photos zoom; the page itself never zooms
+let pinchD = 0, pinchFp = false; // pinchD -1: this pinch already went in or out of first person, so it rests until the fingers lift
+const spread = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+const inPanel = (e) => e.target.closest && e.target.closest('.modal, .acct-back');
+addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2 && started && !inPanel(e)) { pinchD = spread(e); pinchFp = W.zoomState().firstPerson; e.preventDefault(); }
+}, { passive: false });
+addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && pinchD) {
+    e.preventDefault();
+    if (pinchD < 0) return;
+    const d = spread(e);
+    if (d > 0) W.zoomBy(Math.log(d / pinchD) * 1.0);
+    pinchD = W.zoomState().firstPerson !== pinchFp ? -1 : d;
+  } else if (e.touches.length > 1 && !inPanel(e)) e.preventDefault();
+}, { passive: false });
+const pinchEnd = (e) => { if (e.touches.length < 2) pinchD = 0; };
+addEventListener('touchend', pinchEnd); addEventListener('touchcancel', pinchEnd);
+// Safari zooms the whole page on its own pinch gestures; the game takes them instead
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(t, (e) => { if (!inPanel(e)) e.preventDefault(); }, { passive: false });
 view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift); view.addEventListener('pointerleave', lift);
 $('#zoom-in').addEventListener('click', () => W.zoomBy(0.25));
 $('#zoom-out').addEventListener('click', () => W.zoomBy(-0.25));
