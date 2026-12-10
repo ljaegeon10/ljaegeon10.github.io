@@ -1,0 +1,135 @@
+// The islands. map: one string per row (z), one character per column (x): '.' is sea, a digit the
+// column's height. ramps: [x, z, dir] (dir 0 +x, 1 +z, 2 -x, 3 -z: the way it rises).
+// mechs: the moving parts. levers: [x, z, part or [parts]]: a lever works its parts from anywhere.
+// par: the fewest lever pulls (worked out by the solver; checked in test.html).
+export const LEVELS = [
+  {
+    name: '첫 배달',
+    hint: '가고 싶은 땅을 누르면 걸어가요. 경사로로는 한 칸 높이를 오르내릴 수 있어요.',
+    map: [
+      '11111',
+      '1...1',
+      '1.2.1',
+      '1...1',
+      '11122',
+    ],
+    trees: [[2, 2]], ramps: [[2, 4, 0]],
+    start: [0, 0], goal: [4, 4], par: 0,
+  },
+  {
+    name: '오르내리는 기둥',
+    hint: '레버를 누르면 같은 색 기둥이 오르내려요. 기둥 위에 서 있으면 함께 움직여요.',
+    map: [
+      '111.333',
+      '111.333',
+      '111.333',
+    ],
+    trees: [[0, 2], [6, 2]],
+    mechs: [{ type: 'lift', color: 0, cells: [[3, 1]], heights: [1, 3] }],
+    levers: [[0, 0, 0]],
+    start: [1, 1], goal: [6, 1], par: 1,
+  },
+  {
+    name: '도는 다리',
+    hint: '레버를 누르면 다리가 가운데를 축으로 돌아가요.',
+    map: [
+      '1111111',
+      '.......',
+      '.......',
+      '.......',
+      '1111111',
+    ],
+    trees: [[0, 4], [6, 0]],
+    mechs: [{ type: 'turn', color: 1, pivot: [3, 2], h: 1, arms: [[1, 0], [-1, 0]], turns: [0, 1] }],
+    levers: [[0, 0, 0]],
+    start: [1, 0], goal: [5, 4], par: 1,
+  },
+  {
+    name: '미끄러지는 발판',
+    hint: '나무 발판은 레일을 따라 미끄러져요. 올라탄 채로 옮겨 가 보세요.',
+    map: [
+      '222....',
+      '222....',
+      '.......',
+      '....111',
+      '....111',
+    ],
+    trees: [[0, 1]], ramps: [[4, 3, 2]],
+    mechs: [{ type: 'slide', color: 2, cells: [[3, 1]], h: 2, offsets: [[0, 0], [0, 2]] }],
+    levers: [[0, 0, 0]],
+    start: [1, 1], goal: [6, 4], par: 1,
+  },
+  {
+    name: '두 기둥',
+    hint: '기둥끼리 높이가 맞아야 건너갈 수 있어요. 순서를 생각해 보세요.',
+    map: [
+      '11..333',
+      '11..333',
+      '11..333',
+    ],
+    trees: [[6, 0], [6, 2]],
+    mechs: [
+      { type: 'lift', color: 0, cells: [[2, 1]], heights: [1, 2] },
+      { type: 'lift', color: 3, cells: [[3, 1]], heights: [3, 2] },
+    ],
+    levers: [[0, 0, 0], [0, 2, 1]],
+    start: [1, 1], goal: [5, 1], par: 3,
+  },
+  {
+    name: '시소',
+    hint: '한 레버가 두 기둥을 함께 움직여요. 하나가 오르면 다른 하나는 내려가요.',
+    map: [
+      '1...33',
+      '1...33',
+      '1...33',
+    ],
+    trees: [[5, 0]],
+    mechs: [
+      { type: 'lift', color: 0, cells: [[1, 1]], heights: [1, 2] },
+      { type: 'lift', color: 3, cells: [[2, 1]], heights: [1, 2] },
+      { type: 'lift', color: 0, cells: [[3, 1]], heights: [3, 2] },
+    ],
+    levers: [[0, 0, [0, 2]], [0, 2, 1]],
+    start: [0, 1], goal: [5, 1], par: 3,
+  },
+  {
+    name: '네 갈래 다리',
+    hint: '긴 다리는 한 방향으로 한 바퀴를 돌아요. 다리 위에 서 있으면 함께 돌아요.',
+    map: [
+      '...222...',
+      '...2.2...',
+      '.........',
+      '11.....11',
+      '11.....11',
+      '11.....11',
+    ],
+    trees: [[8, 3], [7, 5], [3, 0]],
+    mechs: [
+      { type: 'turn', color: 1, pivot: [4, 4], h: 1, arms: [[-1, 0], [-2, 0]], turns: [0, 1, 2, 3], at: 2 },
+      { type: 'lift', color: 0, cells: [[4, 1]], heights: [2, 1] },
+    ],
+    levers: [[0, 3, 0], [0, 5, 1]],
+    start: [1, 4], goal: [4, 0], par: 5,
+  },
+  {
+    name: '마지막 우체통',
+    hint: '지금까지 만난 장치가 모두 나와요.',
+    map: [
+      '111......',
+      '111......',
+      '111......',
+      '.......33',
+      '.......23',
+      '.......33',
+    ],
+    ramps: [[7, 4, 0]],
+    trees: [[8, 5]],
+    mechs: [
+      { type: 'slide', color: 2, cells: [[3, 1]], h: 1, offsets: [[0, 0], [0, 2]] },
+      { type: 'lift', color: 0, cells: [[3, 4]], heights: [2, 1] },
+      { type: 'turn', color: 1, pivot: [5, 4], h: 2, arms: [[-1, 0]], turns: [1, 0, 2] },
+    ],
+    levers: [[0, 0, 0], [2, 0, 1], [0, 2, 2]],
+    start: [1, 1], goal: [8, 4], par: 5,
+  },
+];

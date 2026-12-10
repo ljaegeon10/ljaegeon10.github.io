@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#cfe7e6">
+<title>섬 우편부</title>
+<meta name="description" content="레버를 당겨 작은 복셀 섬의 길을 잇고, 우체부를 우체통까지 보내는 퍼즐">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }</script>
+<style>
+:root {
+  --ink: #2b2a33;
+  --ink-2: #6b6774;
+  --paper: #fff9ef;
+  --paper-2: #f3e9d8;
+  --red: #d9453b;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: var(--font); color: var(--ink); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+body { background: linear-gradient(180deg, #bfe2e4 0%, #e7efe2 55%, #f6e6cc 100%); }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+button:focus-visible { outline: 3px solid #3fb8af; outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* paper cards: the game's own stationery */
+.card { background: var(--paper); border-radius: 18px; box-shadow: 0 2px 0 #e4d6bf, 0 14px 36px rgba(60, 50, 30, .18); }
+.btn { padding: 12px 20px; border-radius: 14px; font-weight: 800; background: var(--paper-2); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .08); transition: transform .1s; }
+.btn:active { transform: translateY(1px); }
+.btn.go { background: var(--red); color: #fff; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+/* ---------- menu */
+#menu { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(246, 236, 218, .35); }
+.menu-box { width: min(560px, 100%); padding: 28px 26px 24px; }
+.stamp { display: inline-block; padding: 4px 10px; border: 2px solid var(--red); border-radius: 8px; color: var(--red); font-weight: 800; font-size: 13px; transform: rotate(-3deg); }
+.menu-box h1 { margin: 12px 0 4px; font-size: 40px; font-weight: 900; letter-spacing: -.04em; }
+.menu-box p { margin: 0 0 22px; color: var(--ink-2); line-height: 1.6; }
+#levels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.lv { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 12px 10px; border-radius: 14px; background: var(--paper-2); text-align: left; min-height: 96px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .07); transition: transform .1s, background .15s; }
+.lv:hover:not(:disabled) { background: #fbe3c2; }
+.lv b { font-size: 22px; font-weight: 900; }
+.lv span { font-size: 13px; font-weight: 700; line-height: 1.3; }
+.lv i { margin-top: auto; font-style: normal; font-size: 13px; color: #ddd0b8; letter-spacing: 1px; }
+.lv i em { font-style: normal; color: #e0a12a; }
+.lv:disabled { cursor: default; opacity: .5; }
+.lv:disabled i { color: var(--ink-2); letter-spacing: 0; }
+.menu-foot { margin-top: 18px; font-size: 13px; color: var(--ink-2); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.menu-foot a { color: var(--ink-2); }
+
+/* ---------- playing */
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+.top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 16px 0; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.title { display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; }
+.title { min-width: 0; }
+.title > div { min-width: 0; }
+.title .btn { padding: 9px 12px; white-space: nowrap; flex: none; }
+.title small { display: block; font-size: 12px; font-weight: 800; color: var(--red); }
+.title b { display: block; font-size: 17px; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tools { display: flex; gap: 6px; padding: 6px; flex: none; }
+.tools .btn { min-width: 44px; height: 44px; padding: 0 12px; font-size: 18px; }
+.tools .btn span { font-size: 13px; }
+.bottom { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100% - 32px)); padding: 12px 18px; display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+#hint { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+#pulls { flex: none; font-size: 13px; font-weight: 800; white-space: nowrap; }
+
+/* ---------- delivered */
+#win { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(40, 50, 60, .22); padding: 20px; }
+.win-box { width: min(360px, 100%); padding: 26px 24px 20px; text-align: center; }
+#win-stars { font-size: 40px; color: #e9a93a; letter-spacing: 4px; }
+#win-title { margin: 4px 0 6px; font-size: 26px; font-weight: 900; }
+#win-text { margin: 0 0 20px; color: var(--ink-2); line-height: 1.5; }
+.win-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+@media (max-width: 560px) {
+  .menu-box { padding: 22px 18px 18px; }
+  .menu-box h1 { font-size: 32px; }
+  #levels { grid-template-columns: repeat(2, 1fr); }
+  .top { padding: calc(10px + env(safe-area-inset-top)) 10px 0; }
+  .title { padding: 6px 12px 6px 6px; gap: 8px; }
+  .tools .btn span { display: none; }
+  .tools { gap: 4px; padding: 5px; }
+  .tools .btn { min-width: 40px; height: 40px; padding: 0 8px; }
+  .title b { font-size: 15px; }
+  .bottom { flex-direction: column; gap: 4px; padding: 10px 14px; }
+}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="섬"></canvas>
+
+<section id="menu" aria-label="섬 고르기">
+  <div class="menu-box card">
+    <span class="stamp">빠른 등기</span>
+    <h1>섬 우편부</h1>
+    <p>레버를 당겨 기둥을 올리고, 다리를 돌리고, 발판을 밀어 길을 이으세요. 우체부가 우체통까지 가면 배달 완료예요.</p>
+    <div id="levels"></div>
+    <div class="menu-foot"><span id="turn-tip">섬 돌리기: Q, E 키 또는 화면을 옆으로 밀기</span><a href="../">게임 라이브러리</a></div>
+  </div>
+</section>
+
+<section id="hud" hidden>
+  <div class="top">
+    <div class="title card"><button class="btn" id="back" aria-label="섬 목록">목록</button><div><small id="lv-no"></small><b id="lv-name"></b></div></div>
+    <div class="tools card">
+      <button class="btn" id="rot-l" aria-label="섬 왼쪽으로 돌리기" title="왼쪽으로 돌리기 (Q)">⟲</button>
+      <button class="btn" id="rot-r" aria-label="섬 오른쪽으로 돌리기" title="오른쪽으로 돌리기 (E)">⟳</button>
+      <button class="btn" id="undo" title="되돌리기 (Z)">↶ <span>되돌리기</span></button>
+      <button class="btn" id="reset" title="처음부터 (R)">↺ <span>처음부터</span></button>
+    </div>
+  </div>
+  <div class="bottom card"><span id="hint"></span><span id="pulls"></span></div>
+</section>
+
+<section id="win" hidden role="dialog" aria-modal="true" aria-labelledby="win-title">
+  <div class="win-box card">
+    <div id="win-stars"></div>
+    <h2 id="win-title">배달 완료</h2>
+    <p id="win-text"></p>
+    <div class="win-acts"><button class="btn" id="to-menu">목록</button><button class="btn" id="again">다시</button><button class="btn go" id="next">다음 섬</button></div>
+  </div>
+</section>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
