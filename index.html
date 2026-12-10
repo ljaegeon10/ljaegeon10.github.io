@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d0e13">
 <title>게임 라이브러리</title>
-<link rel="icon" type="image/png" href="art/stemrush.png">
+<link rel="icon" type="image/svg+xml" href="art/library.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="art/library-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="art/stemrush.png">
+<link rel="apple-touch-icon" href="art/library-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -34,7 +35,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* ---------- the shelf: every game, the open one lit */
 .rail { background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: calc(22px + env(safe-area-inset-top)) 14px 18px; }
-.rail h1 { margin: 0 10px 4px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.rail h1 { margin: 0 10px 4px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+.rail h1 .mark { width: 30px; height: 30px; flex: none; display: block; }
 .rail .count { margin: 0 10px 18px; font-size: 13px; color: var(--text-3); }
 .shelf { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
 .tile { width: 100%; display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; text-align: left; transition: background .15s; }
@@ -97,7 +99,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 /* ---------- Postmark (섬 우편부): the island itself, from the game's own camera */
 .art-diorama { background: #7fbb9d url(art/diorama.jpg) 62% 40% / cover no-repeat; }
 .art-fishing { background: #3a98ad url(art/fishing.jpg) 50% 45% / cover no-repeat; }
-.art-afterschool { background: #8fd3ee url(art/afterschool.jpg) 50% 50% / cover no-repeat; }
+.art-afterschool { background: #2a2f33 url(art/afterschool.jpg) 50% 50% / cover no-repeat; }
 
 /* ---------- the account: one for every game (the STEMRUSH account) */
 .rail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -151,7 +153,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 <body>
 <div class="app">
   <nav class="rail" aria-label="게임 목록">
-    <div class="rail-head"><h1>게임 라이브러리</h1><div class="me" id="me"></div></div>
+    <div class="rail-head"><h1><img class="mark" src="art/library.svg" alt="">게임 라이브러리</h1><div class="me" id="me"></div></div>
     <div class="count" id="count"></div>
     <ul class="shelf" id="shelf" role="listbox" aria-label="게임"></ul>
     <div class="foot"><kbd>↑</kbd> <kbd>↓</kbd> 고르기, <kbd>Enter</kbd> 플레이</div>
@@ -200,14 +202,14 @@ const GAMES = [
     tags: ['PC', '휴대폰', '마우스', '터치', '물고기 120종'],
   },
   {
-    id: 'afterschool', title: 'Afterbell', color: '255, 122, 69', icon: 'art/afterschool-icon.png',
-    url: 'https://ljaegeon10.github.io/afterschool/', kicker: '반 대항 배틀',
-    tagline: '세 명이 한 팀이 되어 작은 섬에서 싸우고, 마지막까지 남은 팀이 이기는 온라인 게임입니다.',
-    about: ['한 명이 방을 만들고 방 코드나 초대 링크를 보내면 친구들이 들어옵니다. 한 방에 30명, 10팀까지 들어갈 수 있고, 빈자리는 봇으로 채울 수 있어요. 캐릭터는 다섯 명이고, 저마다 기술 세 개와 필살기 하나가 있습니다.',
-      '안전 구역은 시간이 지날수록 줄어들고, 바깥에 있으면 체력이 깎여요. 섬에 떨어진 재료를 주워 무기, 옷, 신발을 만들면 더 강해집니다. 체력이 다 떨어지면 쓰러지고, 팀원이 옆에 3초 있으면 다시 일어나요.',
-      '사람이 있는 팀이 둘 이상인 판에서 1등을 하면 순위에 올라갑니다. 로그인해야 기록돼요. 게임은 STEMRUSH 서버에서 돌아가서, 서버가 켜져 있어야 할 수 있습니다.'],
-    keys: [['이동', 'W A S D / 왼쪽 엄지'], ['기본 공격', '클릭 / Space / 큰 버튼'], ['기술', 'Q E'], ['필살기', 'R'], ['장비 만들기', '1 2 3'], ['터치로 조준', '버튼을 누른 채 끌기']],
-    tags: ['PC', '태블릿', '휴대폰', '키보드', '터치', '온라인 3인 팀', '최대 30명'],
+    id: 'afterschool', title: 'Afterbell', color: '200, 146, 74', icon: 'art/afterschool-icon.png',
+    url: 'https://ljaegeon10.github.io/afterschool/', kicker: '분대 배틀',
+    tagline: '마지막 종이 울리면 섬은 전장이 됩니다. 세 명이 한 분대로 싸우고, 폭풍이 좁혀 오는 섬에서 끝까지 남은 분대가 이깁니다.',
+    about: ['한 명이 방을 만들고 방 코드나 초대 링크를 보내면 다른 사람들이 들어옵니다. 한 방에 30명, 10분대까지 들어갈 수 있고, 빈자리는 봇으로 채울 수 있습니다. 클래스는 Aster, Onyx, Sol, Kestrel, Marshal 다섯 가지이고, 저마다 기술 세 개와 궁극기 하나가 있습니다.',
+      '폭풍은 시간이 지날수록 종탑 쪽으로 좁혀 오고, 그 안에 있으면 체력이 깎입니다. 섬에 떨어진 Alloy, Coolant 같은 재료를 모아 Weapon, Armor, Boots를 Mk III까지 강화할 수 있습니다. 체력이 다 떨어지면 쓰러지고, 아군이 곁에 3초 있으면 다시 일어납니다.',
+      '사람이 있는 분대가 둘 이상인 라운드에서 우승하면 순위에 올라갑니다. 로그인해야 기록됩니다. 게임은 STEMRUSH 서버에서 돌아가므로, 서버가 켜져 있어야 할 수 있습니다.'],
+    keys: [['이동', 'W A S D / 왼쪽 엄지'], ['기본 공격', '클릭 / Space / 큰 버튼'], ['기술', 'Q E'], ['궁극기', 'R'], ['장비 제작', '1 2 3'], ['터치로 조준', '버튼을 누른 채 끌기']],
+    tags: ['PC', '태블릿', '휴대폰', '키보드', '터치', '온라인 3인 분대', '최대 30명'],
   },
 ];
 
@@ -221,9 +223,9 @@ const RANKINGS = {
     { id: 'biggest', label: '가장 큰 물고기', fmt: (v) => `${v}cm`, extra: (e) => e.fish || '' },
   ],
   afterschool: [
-    { id: 'wins', label: '1등', fmt: (v) => `${v}번` },
-    { id: 'kills', label: '탈락시킨 친구', fmt: (v) => `${v}명` },
-    { id: 'rounds', label: '한 판 수', fmt: (v) => `${v}판` },
+    { id: 'wins', label: '우승', fmt: (v) => `${v}회` },
+    { id: 'kills', label: '처치', fmt: (v) => `${v}명` },
+    { id: 'rounds', label: '라운드', fmt: (v) => `${v}회` },
   ],
 };
 const KEY = 'library.v1';
@@ -257,7 +259,7 @@ function artFor(g) {
     return `<div class="art art-stemrush"><svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="rec"></div></div>`;
   }
   if (g.id === 'diorama') return '<div class="art art-diorama" role="img" aria-label="바다 위 복셀 섬"></div>';
-  if (g.id === 'afterschool') return '<div class="art art-afterschool" role="img" aria-label="작은 복셀 섬에서 세 팀이 물총과 베개로 싸우는 모습"></div>';
+  if (g.id === 'afterschool') return '<div class="art art-afterschool" role="img" aria-label="해 질 녘 복셀 섬의 종탑 앞에 선 다섯 클래스"></div>';
   if (g.id === 'fishing') return '<div class="art art-fishing" role="img" aria-label="작은 섬의 부두에서 낚시하는 사람"></div>';
   return '<div class="art art-well"><div class="bricks"></div><div class="shaft"></div><div class="eye"></div><div class="hero-sprite"></div></div>';
 }
