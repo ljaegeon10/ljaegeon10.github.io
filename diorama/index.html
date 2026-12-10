@@ -50,6 +50,11 @@ button:focus-visible { outline: 3px solid #3fb8af; outline-offset: 2px; }
 .lv i em { font-style: normal; color: #e0a12a; }
 .lv:disabled { cursor: default; opacity: .5; }
 .lv:disabled i { color: var(--ink-2); letter-spacing: 0; }
+.acct { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--paper-2); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
+.acct b { color: var(--ink); }
+.acct .btn { flex: none; padding: 8px 14px; background: var(--ink); color: #fff; }
+#win-rank { margin: -12px 0 18px; font-size: 13.5px; color: var(--ink-2); }
+#win-rank:empty { display: none; }
 .menu-foot { margin-top: 18px; font-size: 13px; color: var(--ink-2); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .menu-foot a { color: var(--ink-2); }
 
@@ -102,6 +107,7 @@ button:focus-visible { outline: 3px solid #3fb8af; outline-offset: 2px; }
     <h1>섬 우편부</h1>
     <p>레버를 당겨 기둥을 올리고, 다리를 돌리고, 발판을 밀어 길을 이으세요. 우체부가 우체통까지 가면 배달 완료예요.</p>
     <div id="levels"></div>
+    <div class="acct" id="acct"></div>
     <div class="menu-foot"><span id="turn-tip">섬 돌리기: Q, E 키 또는 화면을 옆으로 밀기</span><a href="../">게임 라이브러리</a></div>
   </div>
 </section>
@@ -124,6 +130,7 @@ button:focus-visible { outline: 3px solid #3fb8af; outline-offset: 2px; }
     <div id="win-stars"></div>
     <h2 id="win-title">배달 완료</h2>
     <p id="win-text"></p>
+    <p id="win-rank"></p>
     <div class="win-acts"><button class="btn" id="to-menu">목록</button><button class="btn" id="again">다시</button><button class="btn go" id="next">다음 섬</button></div>
   </div>
 </section>

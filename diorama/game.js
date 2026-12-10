@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LEVELS } from './levels.js';
 import { build, surface, path, pull, standH } from './logic.js';
+import { Account } from '../account.js';
 
 const V = 1 / 3; // one voxel: a third of a cell
 const SAVE = 'diorama.v1';
@@ -424,6 +425,13 @@ async function arrived() {
   const par = G.B.L.par, stars = G.pulls <= par ? 3 : G.pulls <= par + 2 ? 2 : 1;
   const sv = load(); sv.stars[G.li] = Math.max(sv.stars[G.li] || 0, stars); store(sv);
   showWin(stars);
+  if (Account.signedIn) {
+    Account.save('diorama', { stars: sv.stars });
+    const total = totalStars(sv);
+    Account.submit('diorama', 'stars', total, { islands: Object.keys(sv.stars).length }).then((r) => {
+      if (r && r.mine && !$('#win').hidden) $('#win-rank').textContent = `별 ${total}개로 전체 ${r.mine.rank}위예요.`;
+    });
+  }
 }
 
 // ------------------------------------------------------------------ pointer: tap to walk or pull, drag to turn the island
@@ -505,12 +513,40 @@ function play(i) {
 }
 function showWin(stars) {
   const L = G.B.L, last = G.li === LEVELS.length - 1;
+  $('#win-rank').textContent = Account.signedIn ? '' : '로그인하면 모은 별이 순위에 올라가요.';
   $('#win-stars').textContent = starStr(stars);
   $('#win-text').textContent = L.levers ? `레버를 ${G.pulls}번 당겼어요. 가장 적게는 ${L.par}번이에요.` : '편지를 무사히 넣었어요.';
   $('#win-title').textContent = last ? '모든 섬에 배달했어요' : '배달 완료';
   $('#next').hidden = last;
   $('#win').hidden = false;
 }
+// ------------------------------------------------------------------ the account (the STEMRUSH account, for every game here)
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const totalStars = (sv) => Object.values(sv.stars).reduce((a, b) => a + (b || 0), 0);
+// stars from another browser come here, and this browser's go there; the ranking gets the total
+async function syncAccount() {
+  if (!Account.signedIn) return;
+  const cloud = await Account.load('diorama'), sv = load();
+  let changed = false;
+  for (const [k, v] of Object.entries((cloud && cloud.stars) || {})) {
+    const n = Math.max(0, Math.min(3, v | 0));
+    if (n > (sv.stars[k] || 0) && +k >= 0 && +k < LEVELS.length) { sv.stars[k] = n; changed = true; }
+  }
+  if (changed) store(sv);
+  if (JSON.stringify((cloud && cloud.stars) || {}) !== JSON.stringify(sv.stars)) Account.save('diorama', { stars: sv.stars });
+  if (totalStars(sv)) Account.submit('diorama', 'stars', totalStars(sv), { islands: Object.keys(sv.stars).length });
+  if (changed && !$('#menu').hidden) showMenu();
+}
+function renderAccount() {
+  const el = $('#acct');
+  if (Account.signedIn) el.innerHTML = `<span><b>${esc(Account.name)}</b> 계정에 저장하고 있어요</span>`;
+  else el.innerHTML = '<span>로그인하면 별이 순위에 올라가고, 다른 기기에서도 이어서 할 수 있어요.</span><button class="btn" id="acct-in">로그인</button>';
+  $('#acct-in')?.addEventListener('click', () => Account.open());
+}
+Account.onChange(() => { renderAccount(); syncAccount(); });
+renderAccount();
+Account.check().then(() => { renderAccount(); syncAccount(); });
+
 $('#next').addEventListener('click', () => play(G.li + 1));
 $('#again').addEventListener('click', () => play(G.li));
 $('#to-menu').addEventListener('click', showMenu);
