@@ -92,12 +92,12 @@ function eventTick() {
 }
 
 // ------------------------------------------------------------------ fishing
-const F = { state: 'idle', timer: 0, nib: 0, next: 0, fish: null, gold: false, cm: 0, price: 0, window: 0, bait: BAITS[0], reel: null };
+const F = { far: 0.5, state: 'idle', timer: 0, nib: 0, next: 0, fish: null, gold: false, cm: 0, price: 0, window: 0, bait: BAITS[0], reel: null };
 const rod = () => RODS[S.rod];
 const cap = () => BASKETS[S.basketLv];
 const baitNow = () => BAITS.find((b) => b.id === S.baitSel) || BAITS[0];
 
-async function castLine() {
+async function castLine(power = 0.5, target = null) {
   if (F.state !== 'idle') return;
   if (S.basket.length >= cap()) { toast('바구니가 가득 찼어요. 가게에서 팔고 올까요?'); openShop('sell'); return; }
   const b = baitNow();
@@ -105,14 +105,37 @@ async function castLine() {
     S.bait[b.id]--;
     if (S.bait[b.id] <= 0) { S.bait[b.id] = 0; S.baitSel = 'worm'; toast(`${b.name}를 다 썼어요. 다음부터는 지렁이를 써요.`); }
   }
-  F.bait = b; F.state = 'casting'; ui();
+  F.bait = b; F.far = power; F.state = 'casting'; ui();
   audio.sfx('cast');
-  await W.cast(W.pickTarget(S.spot));
+  await W.cast(target || W.pickTarget(S.spot, power));
   audio.sfx('plop');
   const ev = evHere();
   F.timer = rand(4, 11) * rod().bite * b.bite * (ev && ev.bite ? ev.bite : 1) * (S.lantern && phase() === 'night' ? 0.8 : 1);
   F.nib = Math.floor(Math.random() * 3); F.next = F.timer * rand(0.35, 0.75);
   F.state = 'waiting'; ui(); save();
+}
+// casting: hold to fill the power bar and let go; the fuller it is, the further the line flies
+const A = { p: 0, dir: 1, side: 0, t: null };
+function aimStart() {
+  if (F.state !== 'idle' || !started || modalOpen()) return;
+  if (S.basket.length >= cap()) { castLine(); return; } // that says the basket is full
+  audio.start();
+  A.p = 0; A.dir = 1; A.side = rand(-1, 1);
+  F.state = 'aiming'; $('#power').hidden = false; ui();
+  aimStep(0);
+}
+function aimStep(dt) {
+  A.p += A.dir * dt / 1.1;
+  if (A.p >= 1) { A.p = 1; A.dir = -1; } else if (A.p <= 0) { A.p = 0; A.dir = 1; }
+  $('#power-fill').style.width = `calc(${(A.p * 100).toFixed(1)}% - ${(A.p * 8).toFixed(1)}px)`;
+  $('#power-m').textContent = A.p > 0.85 ? '아주 멀리' : A.p > 0.55 ? '멀리' : A.p > 0.25 ? '보통' : '가까이';
+  A.t = W.pickTarget(S.spot, A.p, A.side); W.aim(A.t, A.p);
+}
+function aimRelease() {
+  if (F.state !== 'aiming') return;
+  $('#power').hidden = true; W.aim(null);
+  F.state = 'idle';
+  castLine(A.p, A.t);
 }
 async function pullBack() {
   if (F.state !== 'waiting') return;
@@ -125,7 +148,7 @@ function rollFish() {
   let f = null;
   if (ev && Math.random() < 0.1) f = FISH.find((x) => x.event === ev.id);
   if (!f) {
-    const luck = rod().luck + F.bait.luck + (ev && ev.luck ? ev.luck : 0);
+    const luck = rod().luck + F.bait.luck + (ev && ev.luck ? ev.luck : 0) + F.far * 0.25;
     const c = FISH.filter((x) => x.home === S.spot && timeOk(x.time, ph));
     const w = c.map((x) => RARITY[x.rarity].w * Math.pow(1 + luck, x.rarity - 1));
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
@@ -133,7 +156,7 @@ function rollFish() {
     for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) { f = c[i]; break; } }
   }
   const gold = !f.event && ev && ev.id === 'gold' && Math.random() < 0.25;
-  const u = Math.pow(Math.random(), 1.6);
+  const u = Math.pow(Math.random(), 1.6 - 0.45 * F.far);
   F.fish = f; F.gold = gold; F.cm = Math.round((f.min + (f.max - f.min) * u) * 10) / 10;
   F.price = Math.round(f.base * (0.75 + 0.5 * u) * (gold ? 3 : 1));
 }
@@ -378,15 +401,15 @@ function hud() {
   $('#coins').textContent = won(S.coins);
   $('#basket').textContent = `바구니 ${S.basket.length}/${cap()}`;
 }
-const ACTION = { idle: '던지기', casting: '던지는 중', waiting: '거두기', bite: '챔질!', reeling: '지금 누르기', caught: '낚았다!', busy: '잠깐만요', walking: '걷는 중' };
+const ACTION = { idle: '던지기', aiming: '놓으면 던져요', casting: '던지는 중', waiting: '거두기', bite: '챔질!', reeling: '지금 누르기', caught: '낚았다!', busy: '잠깐만요', walking: '걷는 중' };
 const HINT = {
-  idle: '어디에 던질까요? 낚시터를 골라도 돼요.', casting: '휙!', waiting: '찌를 지켜보세요. 쑥 들어가면 챔질!', bite: '지금이에요! 눌러서 챔질하세요.',
+  idle: '던지기를 꾹 눌렀다 떼세요. 오래 누를수록 멀리 날아가요.', aiming: '멀리 던질수록 큰 물고기가 조금 더 잘 물어요.', casting: '휙!', waiting: '찌를 지켜보세요. 쑥 들어가면 챔질!', bite: '지금이에요! 눌러서 챔질하세요.',
   reeling: '바늘이 초록 칸에 들어왔을 때 누르세요. 다섯 번 맞히면 낚여요.', caught: '', busy: '', walking: '',
 };
 function ui() {
   const a = $('#action'), st = F.state;
   a.textContent = ACTION[st]; a.dataset.state = st;
-  a.disabled = !['idle', 'waiting', 'bite', 'reeling'].includes(st);
+  a.disabled = !['idle', 'aiming', 'waiting', 'bite', 'reeling'].includes(st);
   $('#hint').textContent = HINT[st];
   const b = baitNow();
   $('#bait').textContent = b.id === 'worm' ? '미끼: 지렁이' : `미끼: ${b.name} ${S.bait[b.id]}`;
@@ -400,6 +423,9 @@ function actionPress() {
   else if (F.state === 'bite') hook();
 }
 $('#action').addEventListener('click', actionPress);
+// holding the button (or the space bar) aims; letting go anywhere casts
+$('#action').addEventListener('pointerdown', (e) => { if (F.state === 'idle' && e.button === 0) { aimStart(); e.preventDefault(); } });
+addEventListener('pointerup', aimRelease); addEventListener('pointercancel', aimRelease); addEventListener('blur', aimRelease);
 $('#bait').addEventListener('click', () => {
   const own = BAITS.filter((b) => b.id === 'worm' || S.bait[b.id] > 0), i = own.findIndex((b) => b.id === S.baitSel);
   S.baitSel = own[(i + 1) % own.length].id;
@@ -433,33 +459,47 @@ addEventListener('pointerdown', (e) => {
   else if (F.state === 'bite' && e.target.id === 'view') hook();
 });
 
-// ------------------------------------------------------------------ zoom: wheel, two fingers, the buttons, + and -; all the way in is first person
-const view = $('#view'), touches = new Map();
+// ------------------------------------------------------------------ the view
+// wheel or two fingers zoom toward where they are; all the way in is first person.
+// dragging turns the island when it is all in view, and moves the view about when zoomed in;
+// the right mouse button or shift always turns it, and so does twisting two fingers
+const view = $('#view'), touches = new Map(), TURN = 0.008;
 let fpWas = false;
-// the wheel; a trackpad pinch arrives as a wheel with ctrl held and small steps
-view.addEventListener('wheel', (e) => { e.preventDefault(); W.zoomBy(Math.max(-0.25, Math.min(0.25, -e.deltaY * (e.deltaMode ? 0.04 : e.ctrlKey ? 0.012 : 0.0012)))); }, { passive: false });
-// one finger (or the mouse) dragging looks around in first person
-view.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+view.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  W.zoomBy(Math.max(-0.25, Math.min(0.25, -e.deltaY * (e.deltaMode ? 0.04 : e.ctrlKey ? 0.012 : 0.0012))), { x: e.clientX, y: e.clientY });
+}, { passive: false });
+view.addEventListener('contextmenu', (e) => e.preventDefault());
+view.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); });
 view.addEventListener('pointermove', (e) => {
   const t = touches.get(e.pointerId); if (!t) return;
   const dx = e.clientX - t.x, dy = e.clientY - t.y;
   t.x = e.clientX; t.y = e.clientY;
-  if (touches.size === 1 && !pinchD) W.look(dx, dy);
+  if (touches.size !== 1 || pinchD) return;
+  const z = W.zoomState();
+  if (z.firstPerson) W.look(dx, dy);
+  else if (t.b === 2 || e.shiftKey || z.zoom < 0.04) W.turn(-dx * TURN);
+  else W.pan(dx, dy);
 });
 const lift = (e) => { touches.delete(e.pointerId); };
-// two fingers anywhere on the game pinch the view in and out, the way photos zoom; the page itself never zooms
-let pinchD = 0, pinchFp = false; // pinchD -1: this pinch already went in or out of first person, so it rests until the fingers lift
+// two fingers anywhere on the game: spread to zoom, move to slide the view, twist to turn; the page itself never zooms
+let pinchD = 0, pinchFp = false, pinchM = null, pinchA = 0; // pinchD -1: this pinch went in or out of first person, so it rests until the fingers lift
 const spread = (e) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+const middle = (e) => ({ x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 });
+const angle = (e) => Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX);
 const inPanel = (e) => e.target.closest && e.target.closest('.modal, .acct-back');
 addEventListener('touchstart', (e) => {
-  if (e.touches.length === 2 && started && !inPanel(e)) { pinchD = spread(e); pinchFp = W.zoomState().firstPerson; e.preventDefault(); }
+  if (e.touches.length === 2 && started && !inPanel(e)) { pinchD = spread(e); pinchM = middle(e); pinchA = angle(e); pinchFp = W.zoomState().firstPerson; e.preventDefault(); }
 }, { passive: false });
 addEventListener('touchmove', (e) => {
   if (e.touches.length === 2 && pinchD) {
     e.preventDefault();
     if (pinchD < 0) return;
-    const d = spread(e);
-    if (d > 0) W.zoomBy(Math.log(d / pinchD) * 1.0);
+    const d = spread(e), m = middle(e), a = angle(e);
+    let da = a - pinchA; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+    if (!pinchFp) { W.pan(m.x - pinchM.x, m.y - pinchM.y); W.turn(da); }
+    if (d > 0) W.zoomBy(Math.log(d / pinchD), m);
+    pinchM = m; pinchA = a;
     pinchD = W.zoomState().firstPerson !== pinchFp ? -1 : d;
   } else if (e.touches.length > 1 && !inPanel(e)) e.preventDefault();
 }, { passive: false });
@@ -468,6 +508,8 @@ addEventListener('touchend', pinchEnd); addEventListener('touchcancel', pinchEnd
 // Safari zooms the whole page on its own pinch gestures; the game takes them instead
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) addEventListener(t, (e) => { if (!inPanel(e)) e.preventDefault(); }, { passive: false });
 view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift); view.addEventListener('pointerleave', lift);
+$('#turn-l').addEventListener('click', () => W.turn(-Math.PI / 2, true));
+$('#turn-r').addEventListener('click', () => W.turn(Math.PI / 2, true));
 $('#zoom-in').addEventListener('click', () => W.zoomBy(0.25));
 $('#zoom-out').addEventListener('click', () => W.zoomBy(-0.25));
 $('#fp').addEventListener('click', () => W.setFirstPerson(!W.zoomState().firstPerson));
@@ -488,7 +530,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (F.state === 'reeling') { if (!e.repeat) reelPress(); }
     else if (F.state === 'caught') keep(true);
-    else if (!e.repeat && !modalOpen()) actionPress();
+    else if (!e.repeat && !modalOpen()) { if (F.state === 'idle') aimStart(); else actionPress(); }
     return;
   }
   if (modalOpen() || e.repeat) return;
@@ -496,8 +538,9 @@ addEventListener('keydown', (e) => {
   else if (e.key === 's' || e.key === 'S') openShop(); else if (e.key === 'd' || e.key === 'D') openDex();
   else if (e.key === '+' || e.key === '=') W.zoomBy(0.25); else if (e.key === '-' || e.key === '_') W.zoomBy(-0.25);
   else if (e.key === 'f' || e.key === 'F') W.setFirstPerson(!W.zoomState().firstPerson);
+  else if (e.key === 'q' || e.key === 'Q') W.turn(-Math.PI / 2, true); else if (e.key === 'e' || e.key === 'E') W.turn(Math.PI / 2, true);
 });
-addEventListener('keyup', (e) => { if (e.code === 'Space') { if (started && !(e.target.closest && e.target.closest('input, .acct-back'))) e.preventDefault(); } });
+addEventListener('keyup', (e) => { if (e.code === 'Space') { aimRelease(); if (started && !(e.target.closest && e.target.closest('input, .acct-back'))) e.preventDefault(); } });
 
 // ------------------------------------------------------------------ every frame
 let started = false, nightWas = null;
@@ -517,6 +560,7 @@ function tick(dt) {
     const p = W.bobberScreen(), b = $('#bubble'); b.style.left = p.x + 'px'; b.style.top = p.y + 'px';
     if (F.window <= 0) miss();
   } else if (F.state === 'reeling') reelStep(dt);
+  else if (F.state === 'aiming') aimStep(dt);
 }
 
 // ------------------------------------------------------------------ the account (the STEMRUSH account, for every game on the site)
@@ -570,7 +614,7 @@ hud(); ui();
 $('#start').addEventListener('click', () => {
   audio.start(); audio.setVolume(S.vol.m, S.vol.a);
   started = true; $('#title').hidden = true; document.body.classList.add('playing');
-  if (!S.caught) setTimeout(() => toast('‘던지기’를 누르면 낚시가 시작돼요. 찌가 쑥 들어가면 챔질!'), 600);
+  if (!S.caught) setTimeout(() => toast('‘던지기’를 꾹 눌렀다 떼면 낚싯줄이 날아가요. 찌가 쑥 들어가면 챔질!'), 600);
 });
 $('#start').focus();
 
