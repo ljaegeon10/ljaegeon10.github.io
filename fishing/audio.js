@@ -164,6 +164,7 @@ export function makeAudio() {
     bite() { plip(700, 240, 0.14, 0.14); setTimeout(() => ctx && plip(760, 260, 0.12, 0.1), 140); whoosh(1500, 700, 0.25, 0.05); },
     reel() { plip(1400, 1300, 0.03, 0.015); },
     catch(r) { const t = ctx.currentTime; [72, 76, 79, 84, 88].slice(0, 3 + Math.min(2, r - 1)).forEach((n, i) => bell(t + i * 0.09, n, 0.08, sfx, 1.4)); },
+    hit(n) { const t = ctx.currentTime; bell(t, [72, 74, 76, 79, 81][Math.max(0, Math.min(4, n - 1))], 0.07, sfx, 0.9); plip(900, 1400, 0.08, 0.04); },
     escape() { const t = ctx.currentTime; bell(t, 67, 0.05, sfx); bell(t + 0.14, 64, 0.05, sfx); },
     coin() { const t = ctx.currentTime; bell(t, 88, 0.05, sfx, 0.6); bell(t + 0.07, 91, 0.05, sfx, 0.8); },
     event() { const t = ctx.currentTime; [76, 79, 83, 88].forEach((n, i) => bell(t + i * 0.13, n, 0.05, sfx, 2)); },

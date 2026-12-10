@@ -92,7 +92,7 @@ function eventTick() {
 }
 
 // ------------------------------------------------------------------ fishing
-const F = { state: 'idle', timer: 0, nib: 0, next: 0, fish: null, gold: false, cm: 0, price: 0, window: 0, bait: BAITS[0], reel: null, hold: false };
+const F = { state: 'idle', timer: 0, nib: 0, next: 0, fish: null, gold: false, cm: 0, price: 0, window: 0, bait: BAITS[0], reel: null };
 const rod = () => RODS[S.rod];
 const cap = () => BASKETS[S.basketLv];
 const baitNow = () => BAITS.find((b) => b.id === S.baitSel) || BAITS[0];
@@ -141,7 +141,7 @@ function bite() {
   rollFish();
   F.state = 'bite'; F.window = 1.4 + S.rod * 0.2;
   W.setBite(true); audio.sfx('bite');
-  if (navigator.vibrate) navigator.vibrate(60);
+  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(60);
   ui();
 }
 async function miss() {
@@ -151,34 +151,65 @@ async function miss() {
   await W.reelBack();
   F.state = 'idle'; ui();
 }
+// reeling: a needle sweeps the gauge; press while it is in the green part. Five hits land the fish, three misses lose it
+const NEED = 5, CHANCES = 3;
 function hook() {
   if (F.state !== 'bite') return;
   const r = F.fish.rarity;
   F.state = 'reeling';
-  F.reel = { fish: 0.5, target: 0.5, re: 0, zone: 0.35, vel: 0, size: rod().zone, prog: 0.3, speed: 0.22 + 0.1 * r, gain: 0.34 / (1 + 0.12 * r), tick: 0 };
-  W.setTension(1);
-  $('#reel').hidden = false;
-  ui();
+  F.reel = { pos: 0, dir: 1, speed: 0.5 + 0.12 * r, size: Math.max(0.09, rod().zone * 0.62 - 0.018 * (r - 1)), zone: 0, hits: 0, miss: 0, lock: 0 };
+  newZone(F.reel);
+  W.setTension(0.6);
+  $('#reel').hidden = false; $('#reel-say').textContent = '';
+  reelDots(); ui();
+}
+function newZone(R) {
+  // somewhere new, and not right under the needle
+  for (let i = 0; i < 8; i++) {
+    R.zone = rand(0.04, 0.96 - R.size);
+    if (Math.abs(R.zone + R.size / 2 - R.pos) > 0.25) break;
+  }
+}
+function reelDots() {
+  const R = F.reel;
+  $('#reel-dots').innerHTML = Array.from({ length: NEED }, (_, i) => `<i class="${i < R.hits ? 'on' : ''}"></i>`).join('');
+  $('#reel-chance').textContent = `놓칠 수 있는 기회 ${CHANCES - R.miss}번`;
 }
 function reelStep(dt) {
-  const R = F.reel, r = F.fish.rarity;
-  R.re -= dt;
-  if (R.re <= 0) { R.target = rand(0.04, 0.96); R.re = rand(0.5, 1.6) / (1 + 0.15 * r); }
-  R.fish += Math.max(-R.speed * dt, Math.min(R.speed * dt, R.target - R.fish));
-  R.vel = Math.max(-0.9, Math.min(0.9, R.vel + (F.hold ? 1.7 : -1.4) * dt));
-  R.zone += R.vel * dt;
-  if (R.zone < 0) { R.zone = 0; R.vel *= -0.3; }
-  if (R.zone > 1 - R.size) { R.zone = 1 - R.size; R.vel *= -0.3; }
-  const inside = R.fish >= R.zone && R.fish <= R.zone + R.size;
-  R.prog = Math.min(1, Math.max(0, R.prog + (inside ? R.gain : -0.2) * dt));
-  W.setTension(inside ? 0.5 : 1);
-  if (F.hold && (R.tick -= dt) <= 0) { R.tick = 0.12; audio.sfx('reel'); }
-  $('#reel-zone').style.bottom = R.zone * 100 + '%'; $('#reel-zone').style.height = R.size * 100 + '%';
+  const R = F.reel;
+  R.lock = Math.max(0, R.lock - dt);
+  R.pos += R.dir * R.speed * dt * (R.lock > 0 ? 0.3 : 1);
+  if (R.pos > 1) { R.pos = 2 - R.pos; R.dir = -1; }
+  if (R.pos < 0) { R.pos = -R.pos; R.dir = 1; }
+  const inside = R.pos >= R.zone && R.pos <= R.zone + R.size;
+  $('#reel-zone').style.left = R.zone * 100 + '%'; $('#reel-zone').style.width = R.size * 100 + '%';
   $('#reel-zone').classList.toggle('on', inside);
-  $('#reel-fish').style.bottom = `calc(${R.fish * 100}% - 13px)`;
-  $('#reel-prog').style.transform = `scaleY(${R.prog})`;
-  if (R.prog >= 1) landed();
-  else if (R.prog <= 0) escaped();
+  $('#reel-needle').style.left = R.pos * 100 + '%';
+}
+function reelPress() {
+  const R = F.reel;
+  if (F.state !== 'reeling' || R.lock > 0) return;
+  R.lock = 0.3;
+  const inside = R.pos >= R.zone && R.pos <= R.zone + R.size;
+  const g = $('#reel .gauge');
+  g.classList.remove('hit', 'miss'); void g.offsetWidth; g.classList.add(inside ? 'hit' : 'miss');
+  if (inside) {
+    R.hits++;
+    const centre = Math.abs(R.pos - (R.zone + R.size / 2)) < R.size * 0.2;
+    $('#reel-say').textContent = R.hits >= NEED ? '낚았다!' : centre ? '딱 맞았어요!' : '좋아요!';
+    audio.sfx('hit', R.hits); W.setTension(0.25);
+    setTimeout(() => { if (F.state === 'reeling') W.setTension(0.6); }, 250);
+    reelDots();
+    if (R.hits >= NEED) { landed(); return; }
+    newZone(R); R.speed *= 1.07;
+  } else {
+    R.miss++;
+    $('#reel-say').textContent = R.miss >= CHANCES ? '' : '아깝다, 다시!';
+    audio.sfx('nibble'); W.setTension(1);
+    setTimeout(() => { if (F.state === 'reeling') W.setTension(0.6); }, 400);
+    reelDots();
+    if (R.miss >= CHANCES) escaped();
+  }
 }
 async function landed() {
   F.state = 'caught'; $('#reel').hidden = true; W.setTension(0); ui();
@@ -347,10 +378,10 @@ function hud() {
   $('#coins').textContent = won(S.coins);
   $('#basket').textContent = `바구니 ${S.basket.length}/${cap()}`;
 }
-const ACTION = { idle: '던지기', casting: '던지는 중', waiting: '거두기', bite: '챔질!', reeling: '꾹 눌러 감기', caught: '낚았다!', busy: '잠깐만요', walking: '걷는 중' };
+const ACTION = { idle: '던지기', casting: '던지는 중', waiting: '거두기', bite: '챔질!', reeling: '지금 누르기', caught: '낚았다!', busy: '잠깐만요', walking: '걷는 중' };
 const HINT = {
   idle: '어디에 던질까요? 낚시터를 골라도 돼요.', casting: '휙!', waiting: '찌를 지켜보세요. 쑥 들어가면 챔질!', bite: '지금이에요! 눌러서 챔질하세요.',
-  reeling: '누르고 있으면 초록 칸이 올라가요. 물고기를 칸 안에 두세요.', caught: '', busy: '', walking: '',
+  reeling: '바늘이 초록 칸에 들어왔을 때 누르세요. 다섯 번 맞히면 낚여요.', caught: '', busy: '', walking: '',
 };
 function ui() {
   const a = $('#action'), st = F.state;
@@ -394,20 +425,49 @@ document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (
 $('#c-keep').addEventListener('click', () => keep(true));
 $('#c-release').addEventListener('click', () => keep(false));
 
-// holding to reel: anywhere on the screen, or the space bar
+// reeling: press anywhere on the screen, the big button or the space bar
 const modalOpen = () => [...document.querySelectorAll('.modal')].some((m) => !m.hidden);
 addEventListener('pointerdown', (e) => {
-  if (F.state === 'reeling' && (!e.target.closest('button') || e.target.closest('#action'))) { F.hold = true; e.preventDefault(); }
+  if (F.state === 'reeling' && (!e.target.closest('button, .acct-back') || e.target.closest('#action'))) { reelPress(); e.preventDefault(); }
   else if (F.state === 'bite' && e.target.id === 'view') hook();
 });
-addEventListener('pointerup', () => { F.hold = false; });
-addEventListener('pointercancel', () => { F.hold = false; });
+
+// ------------------------------------------------------------------ zoom: wheel, two fingers, the buttons, + and -; all the way in is first person
+const view = $('#view'), touches = new Map();
+let pinch = 0, fpWas = false;
+view.addEventListener('wheel', (e) => { e.preventDefault(); W.zoomBy(Math.max(-0.25, Math.min(0.25, -e.deltaY * (e.deltaMode ? 0.04 : 0.0012)))); }, { passive: false });
+view.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch = 0; });
+view.addEventListener('pointermove', (e) => {
+  const t = touches.get(e.pointerId); if (!t) return;
+  const dx = e.clientX - t.x, dy = e.clientY - t.y;
+  t.x = e.clientX; t.y = e.clientY;
+  if (touches.size === 2) {
+    const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch) W.zoomBy((d - pinch) * 0.004);
+    pinch = d;
+  } else if (touches.size === 1) W.look(dx, dy);
+});
+const lift = (e) => { touches.delete(e.pointerId); pinch = 0; };
+view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift); view.addEventListener('pointerleave', lift);
+$('#zoom-in').addEventListener('click', () => W.zoomBy(0.25));
+$('#zoom-out').addEventListener('click', () => W.zoomBy(-0.25));
+$('#fp').addEventListener('click', () => W.setFirstPerson(!W.zoomState().firstPerson));
+function zoomUi() {
+  const z = W.zoomState();
+  $('#fp').setAttribute('aria-pressed', z.firstPerson);
+  $('#zoom-out').disabled = !z.firstPerson && z.zoom <= 0;
+  if (z.firstPerson !== fpWas) {
+    fpWas = z.firstPerson;
+    document.body.classList.toggle('fp', fpWas);
+    if (fpWas && !S.fpTold) { S.fpTold = true; toast('1인칭이에요. 화면을 끌어서 둘러보고, 축소하면 돌아가요.'); save(); }
+  }
+}
 addEventListener('keydown', (e) => {
   if (!started || (e.target.closest && e.target.closest('input, .acct-back'))) return;
   if (e.key === 'Escape') { document.querySelectorAll('.modal').forEach((m) => { if (m.id !== 'catch') m.hidden = true; }); return; }
   if (e.code === 'Space') {
     e.preventDefault();
-    if (F.state === 'reeling') F.hold = true;
+    if (F.state === 'reeling') { if (!e.repeat) reelPress(); }
     else if (F.state === 'caught') keep(true);
     else if (!e.repeat && !modalOpen()) actionPress();
     return;
@@ -415,8 +475,10 @@ addEventListener('keydown', (e) => {
   if (modalOpen() || e.repeat) return;
   if (e.key === '1') goSpot('pond'); else if (e.key === '2') goSpot('river'); else if (e.key === '3') goSpot('sea');
   else if (e.key === 's' || e.key === 'S') openShop(); else if (e.key === 'd' || e.key === 'D') openDex();
+  else if (e.key === '+' || e.key === '=') W.zoomBy(0.25); else if (e.key === '-' || e.key === '_') W.zoomBy(-0.25);
+  else if (e.key === 'f' || e.key === 'F') W.setFirstPerson(!W.zoomState().firstPerson);
 });
-addEventListener('keyup', (e) => { if (e.code === 'Space') { F.hold = false; if (started && !(e.target.closest && e.target.closest('input, .acct-back'))) e.preventDefault(); } });
+addEventListener('keyup', (e) => { if (e.code === 'Space') { if (started && !(e.target.closest && e.target.closest('input, .acct-back'))) e.preventDefault(); } });
 
 // ------------------------------------------------------------------ every frame
 let started = false, nightWas = null;
@@ -426,7 +488,7 @@ function tick(dt) {
   const night = W.setTime(S.clock);
   if ((night > 0.5) !== nightWas) { nightWas = night > 0.5; audio.setNight(nightWas); }
   $('#phase').textContent = PHASE_NAME[phase()]; $('#clock').textContent = clockText();
-  eventTick();
+  eventTick(); zoomUi();
   if (F.state === 'waiting') {
     F.timer -= dt;
     if (F.nib > 0 && F.timer < F.next) { F.nib--; F.next = F.timer * rand(0.3, 0.7); W.nibble(); audio.sfx('nibble'); }

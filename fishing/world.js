@@ -115,7 +115,7 @@ function tree(vx, x, z, base) {
 }
 
 // ------------------------------------------------------------------ the scene
-let renderer, scene, camera, sun, hemi, far, view;
+let renderer, scene, camera, fpCam, sun, hemi, far, view;
 const lamps = [];
 const G = { center: new THREE.Vector3(MW / 2, 1.2, MH / 2), az: Math.PI / 4, cols: [] };
 const EL = 0.62;
@@ -524,18 +524,31 @@ export function setTime(t) {
 }
 
 // ------------------------------------------------------------------ camera
-function frame3d() {
-  const w = innerWidth, h = innerHeight, s = Math.sin(G.az), c = Math.cos(G.az), se = Math.sin(EL), ce = Math.cos(EL);
+// a point of the world on the camera's screen plane, in world units from the island's middle
+function onScreen(x, y, z) {
+  const s = Math.sin(G.az), c = Math.cos(G.az), se = Math.sin(EL), ce = Math.cos(EL);
+  const px = x - G.center.x, py = y - G.center.y, pz = z - G.center.z;
+  return [px * c - pz * s, -se * s * px + ce * py - se * c * pz];
+}
+function bounds() {
   const r = [Infinity, -Infinity, Infinity, -Infinity];
   for (const [cx, cz, top] of G.cols) for (const x of [cx, cx + 1]) for (const z of [cz, cz + 1]) for (const y of [0.3, top]) {
-    const px = x - G.center.x, py = y - G.center.y, pz = z - G.center.z;
-    const sx = px * c - pz * s, sy = -se * s * px + ce * py - se * c * pz;
+    const [sx, sy] = onScreen(x, y, z);
     r[0] = Math.min(r[0], sx); r[1] = Math.max(r[1], sx); r[2] = Math.min(r[2], sy); r[3] = Math.max(r[3], sy);
   }
+  G.r = r;
+}
+// zoom: Z.v 0 shows the whole island, 1 is close on the fisher; zooming on past 1 goes into the fisher's eyes (Z.fp)
+const Z = { t: 0, v: 0, push: 0, fp: 0, fpT: 0, yaw: 0, pitch: 0 };
+const ZMIN = 0.17;
+function frame3d() {
+  const w = innerWidth, h = innerHeight, r = G.r;
   const phone = w < 600, barTop = phone ? 64 : 70, barBot = phone ? 170 : 130;
-  let k = Math.max((r[1] - r[0]) * (phone ? 0.84 : 1.08) / w, (r[3] - r[2]) * 1.08 / Math.max(160, h - barTop - barBot));
-  const mx = (r[0] + r[1]) / 2, my = (r[2] + r[3]) / 2 - k * (barBot - barTop) / 2 + (G.lift || 0);
-  k *= G.zoom || 1;
+  const k0 = Math.max((r[1] - r[0]) * (phone ? 0.84 : 1.08) / w, (r[3] - r[2]) * 1.08 / Math.max(160, h - barTop - barBot));
+  const zk = 1 - (1 - ZMIN) * (1 - Math.pow(1 - Z.v, 2.2)), k = k0 * zk * (G.zoom || 1);
+  const [fx, fy] = onScreen(P.g.position.x, P.g.position.y + 0.5, P.g.position.z), wc = Math.min(1, Z.v * 1.6);
+  const mx = (r[0] + r[1]) / 2 + (fx - (r[0] + r[1]) / 2) * wc;
+  const my = (r[2] + r[3]) / 2 + (fy - (r[2] + r[3]) / 2) * wc - k * (barBot - barTop) / 2 + (G.lift || 0);
   camera.left = mx - (k * w) / 2; camera.right = mx + (k * w) / 2; camera.bottom = my - (k * h) / 2; camera.top = my + (k * h) / 2;
   camera.updateProjectionMatrix();
 }
@@ -544,8 +557,38 @@ function fit() {
   const d = 40;
   camera.position.set(G.center.x + Math.sin(G.az) * Math.cos(EL) * d, G.center.y + Math.sin(EL) * d, G.center.z + Math.cos(G.az) * Math.cos(EL) * d);
   camera.lookAt(G.center);
-  frame3d();
+  bounds(); frame3d();
+  fpCam.aspect = innerWidth / innerHeight; fpCam.updateProjectionMatrix();
 }
+// first person: from the zoomed view, the camera glides into the fisher's eyes
+const fpLook = new THREE.Vector3(), fpA = new THREE.Vector3(), fpB = new THREE.Vector3();
+function eyeAndAhead(eye, ahead) {
+  const ry = P.g.rotation.y + Z.yaw, fx = Math.sin(ry), fz = Math.cos(ry), p = P.g.position;
+  eye.set(p.x + fx * 0.1, p.y + 0.66, p.z + fz * 0.1);
+  ahead.set(eye.x + fx * 4, eye.y - 1.25 + Z.pitch * 3, eye.z + fz * 4);
+}
+function updateFirstPerson(dt) {
+  Z.fp = Math.max(0, Math.min(1, Z.fp + (Z.fpT ? 1 : -1) * dt * 1.5));
+  const body = Z.fp < 0.75;
+  if (P.g.children[0].visible !== body) {
+    P.g.children.forEach((c) => { if (c !== P.rod) c.visible = body; });
+    // in first person the rod is held low on the right, the way you'd see your own hands
+    if (body) P.rod.position.set(0.15, 0.2, 0.08); else P.rod.position.set(-0.17, 0.16, 0.24);
+  }
+  if (Z.fp <= 0) return;
+  const e = ease(Z.fp), head = fpA.set(P.g.position.x, P.g.position.y + 0.5, P.g.position.z);
+  // start where the zoomed view already is, so the change is one smooth move
+  const H = camera.top - camera.bottom, fov0 = 45, D = H / 2 / Math.tan(THREE.MathUtils.degToRad(fov0 / 2));
+  const dir = fpB.copy(camera.position).sub(G.center).normalize();
+  const start = dir.multiplyScalar(D).add(head);
+  const eye = new THREE.Vector3(), ahead = new THREE.Vector3();
+  eyeAndAhead(eye, ahead);
+  fpCam.position.lerpVectors(start, eye, e);
+  fpLook.lerpVectors(head, ahead, e);
+  fpCam.fov = fov0 + (68 - fov0) * e; fpCam.updateProjectionMatrix();
+  fpCam.lookAt(fpLook);
+}
+const view3d = () => (Z.fp > 0 ? fpCam : camera);
 
 // ------------------------------------------------------------------ time
 const tweens = [];
@@ -581,7 +624,10 @@ function step(t) {
   updateFx(dt, t / 1000);
   lit.update(dt, t / 1000); glow.update(dt, t / 1000);
   if (onFrame) onFrame(dt);
-  renderer.render(scene, camera);
+  if (Math.abs(Z.t - Z.v) > 1e-4) Z.v += (Z.t - Z.v) * Math.min(1, dt * 9); else Z.v = Z.t;
+  if (Z.v > 0 || Z.moved) { frame3d(); Z.moved = Z.v > 0; }
+  updateFirstPerson(dt);
+  renderer.render(scene, view3d());
 }
 /** For testing in a background tab: run the world forward by sec seconds at 60 frames a second. */
 export function advance(sec) { for (let i = 0; i < sec * 60; i++) { skew += 1000 / 60; step(now()); } }
@@ -594,6 +640,7 @@ export function init(cv, frameFn) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene(); scene.background = new THREE.Color(0xcfe6ea); scene.fog = new THREE.Fog(0xcfe6ea, 46, 92);
   camera = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 300);
+  fpCam = new THREE.PerspectiveCamera(45, 1, 0.03, 300);
   hemi = new THREE.HemisphereLight(0xfff3df, 0x5d8798, 1.15); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff1d6, 2);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
@@ -609,7 +656,20 @@ export function init(cv, frameFn) {
 }
 /** For pictures of the island (the library cover): zoom in and nudge the view up or down. */
 export function frameFor(zoom = 1, lift = 0) { G.zoom = zoom; G.lift = lift; fit(); }
-export const snap = (type, q) => { renderer.render(scene, camera); return view.toDataURL(type, q); };
+/** zoom in (d > 0) or out; past the closest view it goes into first person, and any zoom out comes back */
+export function zoomBy(d) {
+  if (Z.fpT) { if (d < 0) { Z.fpT = 0; Z.yaw = 0; Z.pitch = 0; } return; }
+  if (Z.t >= 1 && d > 0) { Z.push += d; if (Z.push > 0.3) { Z.fpT = 1; Z.push = 0; } return; }
+  Z.push = 0; Z.t = Math.max(0, Math.min(1, Z.t + d));
+}
+export function setFirstPerson(on) { if (on) { Z.t = 1; Z.fpT = 1; } else { Z.fpT = 0; Z.yaw = 0; Z.pitch = 0; } }
+export const zoomState = () => ({ zoom: Z.t, firstPerson: !!Z.fpT });
+/** look around in first person (drag) */
+export function look(dx, dy) {
+  if (!Z.fpT) return;
+  Z.yaw = Math.max(-1.2, Math.min(1.2, Z.yaw - dx * 0.005)); Z.pitch = Math.max(-0.25, Math.min(0.35, Z.pitch - dy * 0.003));
+}
+export const snap = (type, q) => { renderer.render(scene, view3d()); return view.toDataURL(type, q); };
 
 function feetAt(x, z) { return FEET[cellAt(x, z)]; }
 function face(dx, dz) { P.g.rotation.y = Math.atan2(dx, dz); }
@@ -690,15 +750,17 @@ export async function reelBack() {
 }
 export async function jumpFish(f, gold) {
   const g = fishModel(f, gold), from = bob.g.position.clone(), to = P.g.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+  if (Z.fpT) { const eye = new THREE.Vector3(), ahead = new THREE.Vector3(); eyeAndAhead(eye, ahead); to.copy(eye).addScaledVector(ahead.sub(eye).setY(0).normalize(), 0.9); to.y -= 0.05; }
   const span = Math.max(1, getSprite(f).box[2] - getSprite(f).box[0]), sc = Math.min(1.6, 26 / span);
-  g.scale.setScalar(sc * 0.95);
+  g.scale.setScalar(sc * (Z.fpT ? 0.55 : 0.95));
   scene.add(g);
   splash(from.x, bob.water, from.z, 16);
   bob.state = 'hand'; bob.under = false; bob.shake = 0;
   await tween(780, (k) => { g.position.lerpVectors(from, to, ease(k)); g.position.y += Math.sin(k * Math.PI) * 1.1; g.rotation.z = Math.sin(k * 14) * 0.4 * (1 - k); g.rotation.y = k * Math.PI * 2; });
   hover.g = g; hover.base = to.y; hover.t = 0;
   tween(300, (k) => { P.rod.rotation.x = -0.9 + k * 0.3; });
-  for (let i = 0; i < 14; i++) glow.spawn({ x: to.x, y: to.y, z: to.z, vx: rand(-1, 1), vy: rand(-0.4, 1.2), vz: rand(-1, 1), life: rand(0.6, 1), size: 0.1, color: gold ? 0xffe07a : 0xffffff });
+  const near = Z.fpT ? 0.3 : 1; // right in front of your eyes the sparkles stay small
+  for (let i = 0; i < 14; i++) glow.spawn({ x: to.x, y: to.y, z: to.z, vx: rand(-1, 1) * near, vy: rand(-0.4, 1.2) * near, vz: rand(-1, 1) * near, life: rand(0.6, 1), size: 0.1 * near * near, color: gold ? 0xffe07a : 0xffffff });
 }
 export async function putAway(release) {
   const g = hover.g; if (!g) return; hover.g = null;
@@ -713,10 +775,10 @@ const currentSpot = () => spotNow;
 export function setSpot(s) { spotNow = s; }
 export function setFx(id, on) { FX[id] = FX[id] || { on: false, k: 0 }; FX[id].on = on; }
 export function bobberScreen() {
-  const p = bob.g.position.clone().add(new THREE.Vector3(0, 0.25, 0)).project(camera);
+  const p = bob.g.position.clone().add(new THREE.Vector3(0, 0.25, 0)).project(view3d());
   return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight, inWater: bob.state === 'water' };
 }
 export function playerScreen() {
-  const p = P.g.position.clone().add(new THREE.Vector3(0, 1.7, 0)).project(camera);
+  const p = P.g.position.clone().add(new THREE.Vector3(0, 1.7, 0)).project(view3d());
   return { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight };
 }
