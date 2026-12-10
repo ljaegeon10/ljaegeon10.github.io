@@ -67,14 +67,22 @@ input:focus { border-color: #2b7fff; background: #fff; outline: none; }
 .room-card h2 { margin: 0; font-size: 15px; font-weight: 800; display: flex; align-items: baseline; gap: 10px; }
 .room-card h2 small { font-weight: 500; color: var(--ink-2); font-size: 13px; }
 .howto { margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); background: #f4f8fb; border-radius: 12px; padding: 9px 12px; }
-.chars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.ch { text-align: left; padding: 12px 12px 10px; border-radius: 16px; border: 2px solid var(--line); background: #fbfdff; display: flex; flex-direction: column; gap: 4px; }
-.ch[aria-pressed="true"] { border-color: var(--ink); background: #fff8e6; box-shadow: 0 3px 0 var(--ink); }
-.ch .nm { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
-.ch .nm i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
-.ch .role { font-size: 13px; color: var(--ink-2); line-height: 1.4; }
-.ch ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 1.45; color: var(--ink); }
-.ch ul b { display: inline-block; min-width: 2.6em; font-weight: 800; }
+.chars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.ch { text-align: left; padding: 10px 10px 9px; border-radius: 14px; border: 2px solid var(--line); background: #fbfdff; display: flex; flex-direction: column; gap: 3px;
+  box-shadow: inset 0 5px 0 var(--cc); }
+.ch[aria-pressed="true"] { border-color: var(--ink); background: #fff8e6; box-shadow: inset 0 5px 0 var(--cc), 0 3px 0 var(--ink); }
+.ch .nm { font-size: 17px; font-weight: 900; margin-top: 3px; }
+.ch .role { font-size: 12px; color: var(--ink-2); line-height: 1.35; }
+.ch-detail { margin-top: -6px; border-radius: 14px; background: #f4f8fb; padding: 10px 12px; border-left: 5px solid var(--cc); }
+.ch-detail .dh { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.ch-detail .dh b { font-size: 15px; font-weight: 900; }
+.ch-detail .dh span { font-size: 12.5px; color: var(--ink-2); }
+.ch-detail ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 13px; line-height: 1.4; }
+.ch-detail li { display: grid; grid-template-columns: 38px auto; column-gap: 6px; }
+.ch-detail li kbd { grid-row: span 2; align-self: start; font: inherit; font-size: 11px; font-weight: 800; text-align: center; padding: 2px 0; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); }
+.ch-detail li.u kbd { background: #ffe8a3; box-shadow: inset 0 0 0 1.5px #e0a800; }
+.ch-detail li b { font-weight: 800; }
+.ch-detail li span { color: var(--ink-2); font-size: 12.5px; }
 .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .team { text-align: left; border-radius: 14px; padding: 9px 10px; background: #f6f9fc; border: 2px solid transparent; display: flex; flex-direction: column; gap: 5px; min-height: 108px; }
 .team:hover { border-color: var(--line); }
@@ -154,6 +162,11 @@ input:focus { border-color: #2b7fff; background: #fff; outline: none; }
 .sk { position: relative; width: 62px; height: 62px; border-radius: 16px; background: rgba(15, 30, 45, .66); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; overflow: hidden; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
 .sk .k { position: absolute; top: 4px; left: 6px; font-size: 11px; font-weight: 800; opacity: .8; }
 .sk .t { font-size: 12px; font-weight: 800; margin-top: 10px; text-align: center; line-height: 1.1; padding: 0 3px; }
+.sk.ult { box-shadow: 0 0 0 2px #ffd84a; }
+.sk.ult .t { color: #ffe9a6; }
+.sk.full, .tb.full { box-shadow: 0 0 0 3px #ffe066, 0 0 18px rgba(255, 210, 80, .9); animation: ready 1s ease-in-out infinite alternate; }
+.sk .s { font-size: 20px; }
+.sk.ult .s, .tb[data-k="3"] .s { font-size: 13px; align-items: flex-end; padding-bottom: 5px; }
 .sk .cd, .tb .cd { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); transform-origin: 50% 100%; transform: scaleY(0); }
 .sk .s, .tb .s { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #000; }
 #banner { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; color: #fff; font-weight: 900; font-size: 24px; line-height: 1.35; text-shadow: 0 2px 0 rgba(0, 0, 0, .45), 0 0 12px rgba(0, 0, 0, .35); width: max-content; max-width: 90vw; }
@@ -172,7 +185,10 @@ input:focus { border-color: #2b7fff; background: #fff; outline: none; }
 .tb[data-k="0"] { width: 96px; height: 96px; right: calc(max(22px, env(safe-area-inset-right)) + 0px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 0px); font-size: 15px; }
 .tb[data-k="1"] { width: 68px; height: 68px; right: calc(max(22px, env(safe-area-inset-right)) + 112px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 6px); font-size: 13px; }
 .tb[data-k="2"] { width: 68px; height: 68px; right: calc(max(22px, env(safe-area-inset-right)) + 22px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 112px); font-size: 13px; }
+.tb[data-k="3"] { width: 64px; height: 64px; right: calc(max(22px, env(safe-area-inset-right)) + 108px); bottom: calc(max(22px, env(safe-area-inset-bottom)) + 98px); font-size: 12.5px;
+  box-shadow: 0 0 0 3px #ffd84a, 0 4px 10px rgba(0, 0, 0, .25); }
 .tb .l { position: relative; z-index: 1; padding: 0 4px; }
+.tb.long .l { font-size: 11px; letter-spacing: -.03em; padding: 0 2px; }
 body.touch #skills { display: none; }
 body.touch #mine { bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 44px); width: 240px; }
 body:not(.touch) #touch { display: none; }
@@ -182,6 +198,7 @@ body:not(.touch) #touch { display: none; }
 .end-card { width: min(520px, 100%); padding: 24px; display: flex; flex-direction: column; gap: 12px; }
 .end-card h2 { margin: 0; font-size: 34px; font-weight: 900; }
 .end-card .sub2 { margin: 0; color: var(--ink-2); font-size: 14px; }
+.end-card .rank-note { margin: 0; font-size: 13px; color: var(--ink-2); background: #f4f8fb; border-radius: 10px; padding: 8px 11px; }
 .rows { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
 .row { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: #f4f8fb; }
 .row.mine { background: #fff4d6; box-shadow: inset 0 0 0 2px #f2c94c; }
@@ -193,10 +210,11 @@ body:not(.touch) #touch { display: none; }
 #toast { position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translate(-50%, -20px); opacity: 0; transition: .25s ease; background: var(--ink); color: #fff; font-weight: 700; font-size: 15px; padding: 10px 16px; border-radius: 12px; pointer-events: none; z-index: 9; max-width: 90vw; text-align: center; }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+@media (max-width: 700px) {
+  .chars { grid-template-columns: repeat(3, 1fr); }
+  .ch-detail ul { grid-template-columns: 1fr; }
+}
 @media (max-width: 560px) {
-  .chars { grid-template-columns: 1fr; }
-  .ch ul { display: none; }
-  .ch[aria-pressed="true"] ul { display: block; }
   .code { font-size: 28px; }
   #mini { width: 92px; height: 92px; }
   #feed { top: calc(max(10px, env(safe-area-inset-top)) + 100px); }
@@ -214,14 +232,14 @@ body:not(.touch) #touch { display: none; }
 <section id="home" class="screen">
   <div class="card home-card">
     <h1 class="logo">방과후 <i>섬</i></h1>
-    <p class="sub">세 명이 한 팀이에요. 물총, 베개, 물감으로 싸우다 보면 안전 구역이 점점 줄어들어요. 마지막까지 남는 팀이 이겨요.</p>
+    <p class="sub">세 명이 한 팀이에요. 물총, 베개, 물감, 딱지, 피구공으로 싸우다 보면 안전 구역이 점점 줄어들어요. 마지막까지 남는 팀이 이겨요.</p>
     <label class="field"><span>이름</span><input id="name" maxlength="12" autocomplete="nickname" placeholder="친구들이 알아볼 이름"></label>
     <button id="make" class="btn primary" type="button">방 만들기</button>
     <div class="or">친구가 만든 방에 들어가려면 코드를 넣으세요</div>
     <div class="join"><input id="code" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="방 코드"><button id="join" class="btn" type="button">들어가기</button></div>
     <p id="homeMsg" class="msg" role="status"></p>
   </div>
-  <a class="back" href="../">게임 라이브러리</a>
+  <a class="back" href="../#afterschool">게임 라이브러리와 순위</a>
 </section>
 
 <section id="room" class="screen" hidden>
@@ -233,7 +251,8 @@ body:not(.touch) #touch { display: none; }
     </header>
     <h2>캐릭터</h2>
     <div id="chars" class="chars"></div>
-    <p class="howto">섬에 떨어진 재료를 밟으면 주워요. 재료 두 개를 모으면 무기, 옷, 신발을 한 단계씩 만들 수 있어요(키 1, 2, 3 또는 버튼). 우유는 체력을 채워 줘요. 탈락하면 가방 속 재료를 떨어뜨려요.</p>
+    <div id="chDetail" class="ch-detail"></div>
+    <p class="howto">R은 필살기예요. 게이지는 저절로 조금씩 차고, 맞히거나 치료하면 더 빨리 차요. 섬에 떨어진 재료를 밟으면 주워요. 재료 두 개를 모으면 무기, 옷, 신발을 한 단계씩 만들 수 있어요(키 1, 2, 3 또는 버튼). 우유는 체력을 채워 줘요. 탈락하면 가방 속 재료를 떨어뜨려요.</p>
     <h2>팀 <small>다른 팀 칸을 누르면 그 팀으로 옮겨요</small></h2>
     <div id="teams" class="teams"></div>
     <footer class="room-foot" id="foot"></footer>
@@ -255,6 +274,7 @@ body:not(.touch) #touch { display: none; }
   <div id="stick"><i></i></div>
   <button class="tb" data-k="1" type="button"><span class="cd"></span><span class="l"></span><span class="s"></span></button>
   <button class="tb" data-k="2" type="button"><span class="cd"></span><span class="l"></span><span class="s"></span></button>
+  <button class="tb" data-k="3" type="button"><span class="cd"></span><span class="l"></span><span class="s"></span></button>
   <button class="tb" data-k="0" type="button"><span class="cd"></span><span class="l"></span><span class="s"></span></button>
 </div>
 
@@ -263,6 +283,7 @@ body:not(.touch) #touch { display: none; }
     <h2 id="endTitle"></h2>
     <p id="endSub" class="sub2"></p>
     <div id="rows" class="rows"></div>
+    <p id="endRank" class="rank-note"></p>
   </div>
 </section>
 

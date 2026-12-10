@@ -15,11 +15,13 @@ const TEAM = [
 ];
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const CH_INFO = [
-  { role: '멀리서 물총을 쏘는 기본형', color: 0x2fb7e8, moves: [['물총', '앞으로 물줄기를 쏴요'], ['물풍선', '던진 곳에서 터지고, 맞은 친구는 잠깐 느려져요'], ['미끄럼', '조준한 쪽으로 빠르게 미끄러져요']] },
-  { role: '튼튼해서 앞에 서는 근거리형', color: 0xc9b8ff, moves: [['베개', '앞쪽을 넓게 휘둘러요'], ['돌진', '달려가 부딪힌 친구를 밀쳐내요'], ['이불 방패', '2.5초 동안 받는 피해가 줄어요']] },
-  { role: '빠르게 쏘고 팀을 돌보는 지원형', color: 0xff5fa2, moves: [['물감총', '작은 물감 방울을 빠르게 쏴요'], ['웅덩이', '밟은 친구가 느려지고 조금씩 피해를 받아요'], ['응원', '주변 팀원의 체력을 채워요']] },
+  { role: '멀리서 물총을 쏘는 기본형', color: 0x2fb7e8, moves: [['물총', '앞으로 물줄기를 쏴요'], ['물풍선', '던진 곳에서 터지고, 맞은 친구는 잠깐 느려져요'], ['미끄럼', '조준한 쪽으로 빠르게 미끄러져요'], ['물대포', '길게 뿜어서 줄에 선 친구를 모두 맞히고 느리게 해요']] },
+  { role: '튼튼해서 앞에 서는 근거리형', color: 0xc9b8ff, moves: [['베개', '앞쪽을 넓게 휘둘러요'], ['돌진', '달려가 부딪힌 친구를 밀쳐내요'], ['이불 방패', '2.5초 동안 받는 피해가 줄어요'], ['베개 싸움', '3초 동안 빙글빙글 돌며 주변을 계속 때려요. 그동안 받는 피해도 줄어요']] },
+  { role: '빠르게 쏘고 팀을 돌보는 지원형', color: 0xff5fa2, moves: [['물감총', '작은 물감 방울을 빠르게 쏴요'], ['웅덩이', '밟은 친구가 느려지고 조금씩 피해를 받아요'], ['응원', '주변 팀원의 체력을 채워요'], ['무지개', '넓게 퍼져서 팀원 체력을 많이 채우고 잠깐 빨라지게 해요']] },
+  { role: '파고들어 한꺼번에 몰아치는 돌격형', color: 0xffb020, moves: [['딱지', '네모난 딱지를 던져요'], ['딱지 치기', '떨어진 곳의 친구를 잠깐 그 자리에 묶어 둬요'], ['날쌘 발', '2.5초 동안 빨라져요'], ['딱지 비', '부채꼴로 딱지 다섯 장을 한꺼번에 던져요']] },
+  { role: '상대를 멈춰 세우고 팀을 이끄는 지휘형', color: 0x34c38f, moves: [['피구공', '커다란 공을 던져요'], ['삑!', '앞에 있는 친구들을 잠깐 그 자리에 멈춰 세워요'], ['이어달리기', '주변 팀원이 다 같이 빨라져요'], ['집합!', '주변 상대를 내 앞으로 끌어당기고 느리게 해요']] },
 ];
-const KEYS = ['클릭', 'Q', 'E'];
+const KEYS = ['클릭', 'Q', 'E', 'R'];
 // what lies on the island: the six materials and milk (picked up by walking over them)
 const LOOT = [['고무줄', 0xff6b6b, '➰'], ['물병', 0x4cc9f0, '🧴'], ['천 조각', 0xc08497, '🧵'], ['솜', 0xf4f4f4, '☁️'], ['스프링', 0x9aa5b1, '🌀'], ['물감통', 0xffb703, '🎨'], ['우유', 0xffffff, '🥛']];
 const P_R = 0.45;
@@ -30,9 +32,9 @@ const G = {
   you: 0, code: '', host: 0, phase: 'home', map: null, CH: null, zone: null, zoneDef: null,
   players: new Map(),     // id -> player
   shots: new Map(), effects: [], spec: 0, built: false, round: 0,
-  rules: null, ground: new Map(),
+  rules: null, ground: new Map(), ult: 100, haste: 1.35, signed: false,
 };
-const me = { x: 0, z: 0, f: 0, snap: 0, faceUntil: 0, sendT: 0, cd: [0, 0, 0], aimX: 0, aimZ: 0, mouse: false, mats: [], gear: [0, 0, 0] };
+const me = { x: 0, z: 0, f: 0, snap: 0, faceUntil: 0, sendT: 0, cd: [0, 0, 0, 0], aimX: 0, aimZ: 0, mouse: false, mats: [], gear: [0, 0, 0] };
 const now = () => performance.now() / 1000;
 
 // ------------------------------------------------------------------------------------------ network
@@ -65,7 +67,7 @@ function onMsg(m) {
     case 'pong': Net.ping = Math.round(performance.now() - m.c); $('#ping').textContent = `${Net.ping}ms`; break;
     case 'err': if (G.phase === 'home') homeMsg(m.msg); else toast(m.msg); break;
     case 'hi':
-      G.you = m.you; G.code = m.code; G.map = m.map; G.CH = m.ch; G.zoneDef = m.zone; G.rules = m.items;
+      G.you = m.you; G.code = m.code; G.map = m.map; G.CH = m.ch; G.zoneDef = m.zone; G.rules = m.items; G.ult = m.ult || 100; G.haste = m.haste || 1.35; G.signed = !!m.signed;
       if (!G.built) buildWorld(m.map);
       history.replaceState(null, '', `?room=${m.code}${qs.get('server') ? '&server=' + encodeURIComponent(qs.get('server')) : ''}`);
       homeMsg('');
@@ -235,13 +237,19 @@ function makeChar(p) {
   pose.add(hand);
   if (p.ch === 0) { box(0.16, 0.22, 0.5, 0x2b7fff, 0, 0, 0.18, hand); box(0.18, 0.18, 0.18, 0xffd84a, 0, 0.16, 0.02, hand); }
   else if (p.ch === 1) { box(0.62, 0.36, 0.22, 0xffffff, -0.05, 0.12, 0.2, hand).rotation.z = 0.3; }
-  else { box(0.1, 0.1, 0.62, 0xc08a52, 0, 0, 0.2, hand); box(0.18, 0.18, 0.2, 0xff5fa2, 0, 0, 0.55, hand); }
+  else if (p.ch === 2) { box(0.1, 0.1, 0.62, 0xc08a52, 0, 0, 0.2, hand); box(0.18, 0.18, 0.2, 0xff5fa2, 0, 0, 0.55, hand); }
+  else if (p.ch === 3) { box(0.36, 0.06, 0.36, 0xffb020, 0, 0.05, 0.2, hand).rotation.y = 0.5; box(0.3, 0.07, 0.3, 0x3b82f6, 0, 0.1, 0.22, hand).rotation.y = 0.2; }
+  else { box(0.4, 0.4, 0.4, 0xe2553f, 0, 0.05, 0.22, hand); box(0.1, 0.1, 0.18, 0xd9dde3, 0, 0.6, 0.3, pose); box(0.02, 0.36, 0.02, 0xd9dde3, 0, 0.82, 0.23, pose); box(0.66, 0.08, 0.3, look.color, 0, 1.62, 0.32, pose); }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, p.id === G.you ? 0.68 : 0.6, 28), new THREE.MeshBasicMaterial({ color: p.id === G.you ? 0xffffff : TEAM[team][1], transparent: true, opacity: 0.9, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
   g.add(ring);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04;
   g.add(shadow);
+  // held in place: a rope round the feet
+  const root = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+  root.rotation.x = -Math.PI / 2; root.position.y = 0.3; root.visible = false;
+  g.add(root);
   const guard = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 12), new THREE.MeshBasicMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.35, depthWrite: false }));
   guard.position.y = 0.9; guard.visible = false;
   g.add(guard);
@@ -253,7 +261,7 @@ function makeChar(p) {
   lab.innerHTML = '<span class="n"></span><span class="bar"><i></i></span><span class="rv"><i></i></span>';
   $('.n', lab).textContent = p.id === G.you ? `${p.name} (나)` : p.name;
   $('#labels').append(lab);
-  return { g, pose, body, bodyMat, head, fl, fr, hand, ring, guard, lab, team: p.team, ch: p.ch, walk: 0 };
+  return { g, pose, body, bodyMat, head, fl, fr, hand, ring, guard, root, lab, team: p.team, ch: p.ch, walk: 0, spin: 0, trailT: 0 };
 }
 function dropChar(p) {
   if (!p.v) return;
@@ -306,17 +314,31 @@ function renderRoom() {
   const mine = G.players.get(G.you);
   if (!mine || !G.CH) return;
   const chars = $('#chars');
+  // five short cards; what the picked one does, below them
   chars.replaceChildren(...G.CH.map((c, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'ch';
     b.setAttribute('aria-pressed', String(mine.ch === i));
     const info = CH_INFO[i];
-    b.innerHTML = `<span class="nm"><i style="background:${hex(info.color)}"></i></span><span class="role"></span><ul></ul>`;
-    $('.nm', b).append(c.name);
-    $('.role', b).textContent = `${info.role} · 체력 ${c.hp}`;
-    $('ul', b).append(...info.moves.map(([n, d], k) => { const li = document.createElement('li'); li.innerHTML = '<b></b>'; $('b', li).textContent = KEYS[k]; li.append(`${n}: ${d}`); return li; }));
+    b.style.setProperty('--cc', hex(info.color));
+    b.innerHTML = '<span class="nm"></span><span class="role"></span>';
+    $('.nm', b).textContent = c.name;
+    $('.role', b).textContent = info.role;
     b.onclick = () => { Net.send({ t: 'pick', ch: i }); mine.ch = i; renderRoom(); };
     return b;
+  }));
+  const c = G.CH[mine.ch], info = CH_INFO[mine.ch];
+  const det = $('#chDetail');
+  det.style.setProperty('--cc', hex(info.color));
+  det.innerHTML = '<div class="dh"><b></b><span></span></div><ul></ul>';
+  $('.dh b', det).textContent = c.name;
+  $('.dh span', det).textContent = `체력 ${c.hp} · 빠르기 ${c.spd}`;
+  $('ul', det).append(...info.moves.map(([n, d], k) => {
+    const li = document.createElement('li');
+    if (k === 3) li.className = 'u';
+    li.innerHTML = '<kbd></kbd><b></b><span></span>';
+    $('kbd', li).textContent = KEYS[k]; $('b', li).textContent = n; $('span', li).textContent = d;
+    return li;
   }));
   const byTeam = new Map();
   for (const p of G.players.values()) if (p.team >= 0) { if (!byTeam.has(p.team)) byTeam.set(p.team, []); byTeam.get(p.team).push(p); }
@@ -380,9 +402,9 @@ function onGo(m) {
     const p = G.players.get(id);
     if (!p) continue;
     p.x = p.rx = x; p.z = p.rz = z; p.buf = [];
-    if (id === G.you) { me.x = x; me.z = z; me.snap = snap; me.cd = [0, 0, 0]; }
+    if (id === G.you) { me.x = x; me.z = z; me.snap = snap; me.cd = [0, 0, 0, 0]; }
   }
-  for (const p of G.players.values()) { p.mhp = 0; ensureChar(p); p.hp = maxHp(p); }
+  for (const p of G.players.values()) { p.mhp = 0; p.ult = 0; p.flags = 0; ensureChar(p); p.hp = maxHp(p); }
   me.mats = []; me.gear = [0, 0, 0];
   for (const [iid, kind, x, z] of m.items || []) addLoot(iid, kind, x, z);
   renderGear();
@@ -408,11 +430,12 @@ function onState(m) {
   if (G.phase !== 'play') return;
   const t = now();
   G.zone = m.z;
-  for (const [id, x, z, f, hp, st, flags, extra, revive, mhp] of m.p) {
+  for (const [id, x, z, f, hp, st, flags, extra, revive, mhp, ult] of m.p) {
     const p = G.players.get(id);
     if (!p) continue;
     const was = p.state;
-    p.hp = hp; p.state = st; p.flags = flags; p.extra = extra; p.revive = revive; p.mhp = mhp;
+    if (id === G.you && ult >= G.ult && (p.ult || 0) < G.ult && st === ST.alive) toast(`${CH_INFO[p.ch].moves[3][0]} 준비 완료! R 키나 버튼으로 써요`);
+    p.hp = hp; p.state = st; p.flags = flags; p.extra = extra; p.revive = revive; p.mhp = mhp; p.ult = ult || 0;
     if (id !== G.you) {
       p.buf.push({ t, x, z, f });
       if (p.buf.length > 12) p.buf.shift();
@@ -444,9 +467,11 @@ function onEvent(e) {
   if (k === 'shot') {
     const [, sid, oid, x, z, vx, vz, rng] = e;
     const o = G.players.get(oid);
-    const col = o && o.ch === 2 ? TEAM[Math.max(0, o.team)][1] : 0x7fdcff;
-    const mesh = new THREE.Mesh(SHOT_GEO, new THREE.MeshBasicMaterial({ color: col }));
-    mesh.scale.setScalar(o && o.ch === 2 ? 0.8 : 1);
+    const ch = o ? o.ch : 0;
+    const col = ch === 2 ? TEAM[Math.max(0, o.team)][1] : ch === 3 ? (sid % 2 ? 0xffb020 : 0x3b82f6) : ch === 4 ? 0xe2553f : 0x7fdcff;
+    const mesh = new THREE.Mesh(ch === 3 ? TILE_GEO : SHOT_GEO, new THREE.MeshBasicMaterial({ color: col }));
+    mesh.scale.setScalar(ch === 2 ? 0.8 : ch === 4 ? 1.7 : 1);
+    if (ch === 3) mesh.rotation.y = Math.atan2(vx, vz);
     mesh.position.set(x, 0.95, z);
     scene.add(mesh);
     G.shots.set(sid, { mesh, x, z, vx, vz, left: rng });
@@ -473,6 +498,31 @@ function onEvent(e) {
     trail(x0, z0, x1, z1, k === 'charge' ? 0xffffff : 0x7fdcff);
     const p = G.players.get(id);
     if (p && id !== G.you) { p.buf = [{ t: t - 0.05, x: x1, z: z1, f: p.f }]; }
+  } else if (k === 'beam') {
+    const [, id, x0, z0, x1, z1, w] = e;
+    beam(x0, z0, x1, z1, w);
+    const p = G.players.get(id);
+    if (p) p.castT = t;
+  } else if (k === 'spin') {
+    const [, id, dur, r] = e;
+    const p = G.players.get(id);
+    if (p) { p.spinUntil = t + dur; ringFx(p.rx, p.rz, r, 0xffffff, 0.4); }
+  } else if (k === 'rainbow') {
+    const [, , x, z, r] = e;
+    [0xff5b5b, 0xffb020, 0xffe066, 0x4ade80, 0x38bdf8, 0xa855f7].forEach((c, i) => setTimeout(() => ringFx(x, z, r * (1 - i * 0.07), c, 0.8), i * 70));
+  } else if (k === 'relay') {
+    const [, , x, z, r] = e;
+    ringFx(x, z, r, 0x34c38f, 0.6);
+  } else if (k === 'haste') {
+    const p = G.players.get(e[1]);
+    if (p) ringFx(p.rx, p.rz, 1.3, 0xffe066, 0.35);
+  } else if (k === 'whistle') {
+    const [, id, f, rng, arcDeg] = e;
+    const p = G.players.get(id);
+    if (p) cone(p, f, rng, arcDeg);
+  } else if (k === 'pull') {
+    const [, , x, z, r] = e;
+    pullFx(x, z, r);
   } else if (k === 'snap') {
     const [, id, x, z, n] = e;
     if (id === G.you) { me.x = x; me.z = z; me.snap = n; }
@@ -543,6 +593,10 @@ function onEnd(m) {
   const myRow = m.rows.find((r) => mine && r[0] === mine.team);
   const place = myRow ? myRow[1] : 0;
   $('#endTitle').textContent = mine && m.winner === mine.team ? '1등! 우리 팀이 이겼어요' : place ? `우리 팀은 ${place}등` : '경기 끝!';
+  const note = $('#endRank');
+  note.textContent = !m.ranked ? '이번 판은 사람이 있는 팀이 하나뿐이라 순위에 들어가지 않아요.'
+    : G.signed ? '이번 판 기록이 순위에 들어갔어요. 게임 라이브러리에서 볼 수 있어요.'
+      : '게임 라이브러리에서 로그인하고 하면 1등 횟수가 순위에 올라가요.';
   $('#rows').replaceChildren(...m.rows.map(([team, pl, ms]) => {
     const d = document.createElement('div');
     d.className = 'row' + (mine && team === mine.team ? ' mine' : '');
@@ -568,6 +622,7 @@ function onEnd(m) {
 
 // ------------------------------------------------------------------------------------------ effects
 const SHOT_GEO = new THREE.SphereGeometry(0.17, 10, 8);
+const TILE_GEO = new THREE.BoxGeometry(0.36, 0.07, 0.36);
 function fx(obj, dur, update) {
   scene.add(obj);
   const e = { obj, t0: now(), dur, update, end: () => scene.remove(obj) };
@@ -623,6 +678,34 @@ function puddle(x, z, r, dur, color) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.set(x, 0.09, z);
   fx(m, dur, (k) => { m.scale.setScalar(Math.min(1, k * 8)); m.material.opacity = 0.55 * (k > 0.85 ? (1 - k) / 0.15 : 1); });
+}
+function beam(x0, z0, x1, z1, w) {
+  const L = Math.hypot(x1 - x0, z1 - z0);
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
+  const glow = new THREE.Mesh(BOX, new THREE.MeshBasicMaterial({ color: 0x5ec8ff, transparent: true, depthWrite: false }));
+  core.scale.set(w * 0.7, 0.35, L); glow.scale.set(w * 2, 0.8, L);
+  g.add(glow, core);
+  g.position.set((x0 + x1) / 2, 0.9, (z0 + z1) / 2);
+  g.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+  fx(g, 0.5, (k) => { core.material.opacity = 1 - k; glow.material.opacity = 0.55 * (1 - k); g.scale.set(1 + k * 0.4, 1, 1); });
+  splash(x1, z1, 1.2, 0x9be8ff, 14);
+}
+function cone(p, f, rng, arcDeg) {
+  const half = arcDeg * Math.PI / 360;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(rng, 24, Math.PI / 2 - half, half * 2), new THREE.MeshBasicMaterial({ color: 0xfff3a8, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2;
+  const g = new THREE.Group();
+  g.add(m);
+  g.position.set(p.rx, 0.15, p.rz);
+  g.rotation.y = f;
+  m.rotation.z = Math.PI;
+  fx(g, 0.35, (k) => { m.material.opacity = 0.6 * (1 - k); m.scale.setScalar(0.4 + 0.6 * Math.sqrt(k)); });
+}
+function pullFx(x, z, r) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0x34c38f, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, 0.12, z);
+  fx(m, 0.5, (k) => { m.scale.setScalar(r * (1 - 0.85 * k)); m.material.opacity = 0.9 * (1 - k * 0.6); });
 }
 const proj = new THREE.Vector3();
 function screenOf(x, y, z) {
@@ -746,12 +829,12 @@ function setupSkills() {
   const kit = CH_INFO[mine.ch].moves;
   $('#skills').replaceChildren(...kit.map(([n], k) => {
     const d = document.createElement('div');
-    d.className = 'sk';
+    d.className = 'sk' + (k === 3 ? ' ult' : '');
     d.innerHTML = '<span class="k"></span><span class="t"></span><span class="cd"></span><span class="s"></span>';
     $('.k', d).textContent = KEYS[k]; $('.t', d).textContent = n;
     return d;
   }));
-  document.querySelectorAll('.tb').forEach((b) => { $('.l', b).textContent = kit[+b.dataset.k][0]; });
+  document.querySelectorAll('.tb').forEach((b) => { const n = kit[+b.dataset.k][0]; $('.l', b).textContent = n; b.classList.toggle('long', n.length >= 5); });
 }
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 let hudT = 0;
@@ -762,6 +845,13 @@ function hud(t) {
   const cds = [...document.querySelectorAll('#skills .sk'), ...document.querySelectorAll('.tb')];
   for (const el of cds) {
     const k = el.classList.contains('tb') ? +el.dataset.k : [...el.parentNode.children].indexOf(el);
+    if (k === 3) {   // the gauge
+      const u = Math.min(1, (mine.ult || 0) / G.ult);
+      $('.cd', el).style.transform = `scaleY(${1 - u})`;
+      $('.s', el).textContent = u < 1 ? `${Math.floor(u * 100)}%` : '';
+      el.classList.toggle('full', u >= 1 && mine.state === ST.alive);
+      continue;
+    }
     const full = G.CH[mine.ch].kit[k].cd, left = Math.max(0, me.cd[k] - t);
     $('.cd', el).style.transform = `scaleY(${left > 0 ? Math.min(1, left / full) : 0})`;
     $('.s', el).textContent = left > 0.9 && full > 2 ? Math.ceil(left) : '';
@@ -864,7 +954,7 @@ function moveMe(dt, t) {
   const p = G.players.get(G.you);
   if (!p || G.phase !== 'play' || !(p.state === ST.alive || p.state === ST.down)) return;
   const [mx, mz] = moveVec();
-  const spd = G.CH[p.ch].spd * (G.rules ? G.rules.spd[me.gear[2]] : 1) * (p.flags & 1 ? 0.4 : 1) * (p.state === ST.down ? 0.35 : 1);
+  const spd = (p.flags & 4) ? 0 : G.CH[p.ch].spd * (G.rules ? G.rules.spd[me.gear[2]] : 1) * (p.flags & 1 ? 0.4 : 1) * (p.flags & 8 ? G.haste : 1) * (p.state === ST.down ? 0.35 : 1);
   if (mx || mz) {
     [me.x, me.z] = resolve(me.x + mx * spd * dt, me.z + mz * spd * dt);
     p.walking = true;
@@ -882,7 +972,7 @@ function moveMe(dt, t) {
 function autoAim(k) {
   const p = G.players.get(G.you);
   const a = G.CH[p.ch].kit[k];
-  if (a.k === 'guard' || a.k === 'heal') return [me.x, me.z];
+  if (SELF.has(a.k)) return [me.x, me.z];
   const reach = a.rng || a.dist || 8;
   let best = null, bd = reach + 1.5;
   for (const q of G.players.values()) {
@@ -894,16 +984,19 @@ function autoAim(k) {
   const d = a.k === 'lob' || a.k === 'puddle' ? reach * 0.6 : reach;
   return [me.x + Math.sin(me.f) * d, me.z + Math.cos(me.f) * d];
 }
+const SELF = new Set(['guard', 'heal', 'spin', 'rainbow', 'haste', 'relay', 'pull']);   // around yourself: no aiming
 function cast(k, ax, az) {
   const p = G.players.get(G.you);
   if (!p || G.phase !== 'play' || p.state !== ST.alive) return false;
   const t = now();
   if (t < me.cd[k]) return false;
+  if (k === 3 && (p.ult || 0) < G.ult) { if (ax !== undefined) toast(`${CH_INFO[p.ch].moves[3][0]}: 게이지가 다 차면 쓸 수 있어요 (${Math.floor((p.ult || 0) / G.ult * 100)}%)`); return false; }
   if (ax == null) [ax, az] = autoAim(k);
   const a = G.CH[p.ch].kit[k];
   me.cd[k] = t + a.cd;
   if (ax !== me.x || az !== me.z) { me.f = Math.atan2(ax - me.x, az - me.z); me.faceUntil = t + 0.35; }
   Net.send({ t: 'c', k, ax: +ax.toFixed(2), az: +az.toFixed(2) });
+  if (k === 3) p.ult = 0;
   return true;
 }
 
@@ -958,9 +1051,9 @@ addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
   if (G.phase !== 'play') return;
   keys.add(e.code);
-  if (!e.repeat && (e.code === 'KeyQ' || e.code === 'KeyE')) {
+  if (!e.repeat && (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'KeyR')) {
     if (document.body.classList.contains('touch')) useTouch(false);
-    cast(e.code === 'KeyQ' ? 1 : 2, me.aimX, me.aimZ);
+    cast({ KeyQ: 1, KeyE: 2, KeyR: 3 }[e.code], me.aimX, me.aimZ);
   }
   if (!e.repeat && /^Digit[123]$/.test(e.code)) craft(+e.code.slice(5) - 1);
   if (e.code === 'Space') { e.preventDefault(); cast(0, me.mouse ? me.aimX : null, me.mouse ? me.aimZ : null); }
@@ -985,6 +1078,7 @@ function heldAim(h) {
   const a = G.CH[p.ch].kit[h.k];
   const ux = h.dx / d, uz = h.dy / d;
   const reach = a.rng || a.dist || 6;
+  if (SELF.has(a.k)) return null;
   const far = a.k === 'lob' || a.k === 'puddle' ? reach * Math.min(1, d / 110) : reach;
   return [me.x + ux * far, me.z + uz * far];
 }
@@ -1096,7 +1190,11 @@ function drawChars(t, dt) {
     v.hand.rotation.y = p.swingT && t - p.swingT < 0.2 ? -1.2 + (t - p.swingT) * 10 : 0;
     p.flash = Math.max(0, p.flash - dt);
     v.bodyMat.emissive.setRGB(p.flash > 0 ? 0.9 : 0, p.flash > 0 ? 0.9 : 0, p.flash > 0 ? 0.9 : 0);
-    v.guard.visible = !!(p.flags & 2);
+    v.guard.visible = !!(p.flags & 2) && !(p.flags & 16);
+    v.root.visible = !!(p.flags & 4);
+    if (p.flags & 16) { v.spin += dt * 16; v.pose.rotation.y = v.spin; v.hand.position.z = 0.4; }
+    else if (v.spin) { v.spin = 0; v.pose.rotation.y = 0; }
+    if ((p.flags & 8) && p.walking && t > v.trailT) { v.trailT = t + 0.07; trail(p.rx, p.rz, p.rx, p.rz, 0xffe066); }
     const [sx, sy, ok] = screenOf(p.rx, down ? 1.1 : 2.45, p.rz);
     if (!ok) { v.lab.style.display = 'none'; continue; }
     v.lab.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
@@ -1204,13 +1302,13 @@ function myName() {
   try { localStorage.setItem(NAME_KEY, n); } catch (_) { /* private mode */ }
   return n;
 }
-$('#make').onclick = () => { const n = myName(); if (n) Net.open({ t: 'hello', name: n, make: true }); };
+$('#make').onclick = () => { const n = myName(); if (n) Net.open({ t: 'hello', name: n, make: true, token: Account.token || undefined }); };
 $('#join').onclick = () => {
   const n = myName();
   if (!n) return;
   const c = codeIn.value.trim().toUpperCase();
   if (c.length !== 4) { homeMsg('방 코드 4글자를 넣어 주세요.'); codeIn.focus(); return; }
-  Net.open({ t: 'hello', name: n, code: c });
+  Net.open({ t: 'hello', name: n, code: c, token: Account.token || undefined });
 };
 codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#join').click(); });
 nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') (codeIn.value.trim() ? $('#join') : $('#make')).click(); });
@@ -1237,5 +1335,5 @@ function toast(s) {
   toast.t = setTimeout(() => el.classList.remove('on'), 2600);
 }
 if (matchMedia('(pointer: coarse)').matches) useTouch(true);
-if (qs.get('server')) window.__arena = { G, me };   // a test server: let a test look inside
+if (qs.get('server')) window.__arena = { G, me, renderer, scene, camera, THREE, makeChar, beam, ringFx, puddle, sun };   // a test server: let a test look inside
 show('home');
