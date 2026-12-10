@@ -1,4 +1,4 @@
-// 방과후 섬: a class battle on a little voxel island. Teams of three; the safe circle shrinks; the last
+// Afterbell (방과후 섬): a class battle on a little voxel island. Teams of three; the safe circle shrinks; the last
 // team standing wins. The STEMRUSH server runs the world (rhythm/arena.py); this page draws it, moves
 // your own character and sends what you do.
 import * as THREE from 'three';

@@ -1,4 +1,4 @@
-// 섬 우편부: the rules, apart from the drawing.
+// Postmark (섬 우편부): the rules, apart from the drawing.
 // A level is a small grid of columns. Each walkable cell has a height; the postman steps between
 // side-by-side cells of the same height, or up and down a ramp. Levers move the island's parts:
 // a lift changes its cells' height, a slider moves its cells, a turning bridge swings its arms

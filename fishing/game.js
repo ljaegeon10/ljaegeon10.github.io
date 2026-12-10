@@ -1,4 +1,4 @@
-// 잔물결 낚시터: the rules, the shop, the collection, the events and the screens. Drawing is in world.js.
+// Ripplecast: the rules, the shop, the collection, the events and the screens. Drawing is in world.js.
 import { FISH, RARITY, HOMES, TIMES, drawSprite } from './fish.js';
 import * as W from './world.js';
 import { makeAudio } from './audio.js';

@@ -1,4 +1,4 @@
-// 섬 우편부: drawing and play. The rules are in logic.js, the islands in levels.js.
+// Postmark (섬 우편부): drawing and play. The rules are in logic.js, the islands in levels.js.
 import * as THREE from 'three';
 import { LEVELS } from './levels.js';
 import { build, surface, path, pull, standH } from './logic.js';

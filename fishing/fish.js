@@ -1,4 +1,4 @@
-// 잔물결 낚시터: every kind of catch, and how each one is drawn (a small pixel picture, also used for the 3D model).
+// Ripplecast: every kind of catch, and how each one is drawn (a small pixel picture, also used for the 3D model).
 export const RARITY = [null,
   { name: '흔함', color: '#8f9b94', w: 52, price: [8, 30] },
   { name: '보통', color: '#4f9e63', w: 28, price: [35, 90] },

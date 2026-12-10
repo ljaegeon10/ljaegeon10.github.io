@@ -1,4 +1,4 @@
-// 잔물결 낚시터's sound, all made in the browser: music that writes itself as it plays,
+// Ripplecast's sound, all made in the browser: music that writes itself as it plays,
 // the sea, a stream, birds by day, crickets by night, rain, and small sounds for fishing.
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const rand = (a, b) => a + Math.random() * (b - a);

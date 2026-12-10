@@ -1,4 +1,4 @@
-// 잔물결 낚시터: the island, the fisher and everything that moves on screen. The rules are in game.js.
+// Ripplecast: the island, the fisher and everything that moves on screen. The rules are in game.js.
 import * as THREE from 'three';
 import { FISH, getSprite, SW, SH } from './fish.js';
 import { Grid, meshGrid, voxelMaterial } from './voxels.js';
