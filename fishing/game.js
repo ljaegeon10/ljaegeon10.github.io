@@ -3,8 +3,9 @@ import { FISH, RARITY, HOMES, TIMES, drawSprite } from './fish.js';
 import * as W from './world.js';
 import { makeAudio } from './audio.js';
 import { Account } from '../account.js';
+import { makeRecords } from '../records.js';
 
-const SAVE = 'ripple.v1';
+const SAVE = 'ripple.v1'; // this browser's settings (the volume); the records are in records.js
 const DAY_SEC = 480; // one day on the island: eight minutes
 const RODS = [
   { name: '대나무 낚싯대', price: 0, zone: 0.27, bite: 1, luck: 0, desc: '처음 받은 낚싯대예요.' },
@@ -38,9 +39,30 @@ const won = (n) => n.toLocaleString('ko-KR') + '원';
 // ------------------------------------------------------------------ the save
 const fresh = () => ({ coins: 0, rod: 0, rods: [0], basketLv: 0, lantern: false, bait: { shrimp: 0, lure: 0 }, baitSel: 'worm',
   basket: [], dex: {}, vol: { m: 0.7, a: 0.7 }, spot: 'pond', clock: 0.16, got: [], caught: 0, earned: 0 });
-function load() { try { return { ...fresh(), ...JSON.parse(localStorage.getItem(SAVE)) }; } catch (_) { return fresh(); } }
-const S = load();
-function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (_) { /* private mode */ } }
+// the records (money, rods, the 도감...) go to the account's file on the server; whichever has fished more
+// wins when an account's and this browser's meet
+const REC = makeRecords('fishing', {
+  empty: () => { const { vol, ...r } = fresh(); return r; },
+  legacyKey: SAVE,
+  merge: (cloud, here) => (here && (here.caught || 0) > ((cloud && cloud.caught) || 0) ? here : cloud || here),
+  onLoad: (r) => {
+    const keepVol = S.vol, keepSpot = S.spot;
+    for (const k of Object.keys(S)) delete S[k];
+    Object.assign(S, fresh(), r, { vol: keepVol });
+    S.basket = (S.basket || []).filter((x) => FISH[x.id]).slice(0, cap());
+    if (S.spot !== keepSpot && F.state === 'idle') { W.setSpot(S.spot); W.standOn(S.spot); }
+    hud(); ui();
+    if (Account.signedIn && S.caught) toast(`${Account.name} 계정의 낚시 기록을 불러왔어요.`);
+  },
+});
+function settings() { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch (_) { return {}; } }
+const S = { ...fresh(), ...REC.data, vol: { ...fresh().vol, ...(settings().vol || {}) } };
+try { localStorage.setItem(SAVE, JSON.stringify({ vol: S.vol })); } catch (_) { /* private mode */ }
+function save() {
+  const { vol, ...r } = S;
+  REC.save(JSON.parse(JSON.stringify(r)));
+  try { localStorage.setItem(SAVE, JSON.stringify({ vol })); } catch (_) { /* private mode */ }
+}
 setInterval(save, 5000);
 addEventListener('pagehide', save);
 
@@ -565,41 +587,24 @@ function tick(dt) {
 
 // ------------------------------------------------------------------ the account (the STEMRUSH account, for every game on the site)
 // progress goes with the account, so it carries to other devices; the rankings get the 도감 count, the money earned and the biggest fish
-const progress = () => { const { vol, ...rest } = S; return rest; };
 function biggest() {
   let b = null;
   for (const [id, d] of Object.entries(S.dex)) if (FISH[id] && (!b || d.best > b.cm)) b = { cm: d.best, fish: FISH[id].name };
   return b;
 }
-let cloudDirty = false;
 function report(what) {
   if (!Account.signedIn) return;
-  cloudDirty = true;
   if (what === 'catch' || what === 'all') {
     Account.submit('fishing', 'species', Object.keys(S.dex).length);
     const b = biggest(); if (b) Account.submit('fishing', 'biggest', Math.min(1000, b.cm), { fish: b.fish });
   }
   if ((what === 'sell' || what === 'all') && S.earned) Account.submit('fishing', 'earned', Math.min(1e8, Math.round(S.earned)));
 }
-function pushCloud() { if (cloudDirty && Account.signedIn) { cloudDirty = false; Account.save('fishing', progress()); } }
-setInterval(pushCloud, 30000);
-addEventListener('visibilitychange', () => { if (document.hidden) pushCloud(); });
-// whichever has fished more wins: the account's progress or this browser's
-async function syncAccount() {
-  if (!Account.signedIn) return;
-  const cloud = await Account.load('fishing');
-  if (cloud && typeof cloud === 'object' && (cloud.caught || 0) > S.caught) {
-    Object.assign(S, fresh(), cloud, { vol: S.vol, spot: S.spot });
-    S.basket = (S.basket || []).filter((x) => FISH[x.id]).slice(0, cap());
-    hud(); ui(); save();
-    toast(`${Account.name} 계정에 있던 낚시 기록을 불러왔어요.`);
-  } else if (S.caught) { cloudDirty = true; pushCloud(); }
-  if (S.caught) report('all');
-}
+async function syncAccount() { await REC.ready; if (Account.signedIn && S.caught) report('all'); }
 function renderAccount() {
   document.querySelectorAll('.acct').forEach((el) => {
-    if (Account.signedIn) el.innerHTML = `<span><b>${esc(Account.name)}</b> 계정에 기록을 저장하고 있어요.</span>`;
-    else el.innerHTML = '<span>로그인하면 도감과 기록이 순위에 올라가고, 다른 기기에서도 이어서 할 수 있어요.</span><button class="acct-in">로그인</button>';
+    if (Account.signedIn) el.innerHTML = `<span><b>${esc(Account.name)}</b> 계정의 기록 파일에 저장하고 있어요.</span>`;
+    else el.innerHTML = '<span>로그인하면 기록이 계정 파일로 저장되고, 순위에 올라가고, 다른 기기에서도 이어서 할 수 있어요.</span><button class="acct-in">로그인</button>';
     el.querySelector('.acct-in')?.addEventListener('click', () => Account.open());
   });
 }
