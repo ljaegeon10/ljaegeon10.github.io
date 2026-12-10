@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LEVELS } from './levels.js';
 import { build, surface, path, pull, standH } from './logic.js';
 import { Account } from '../account.js';
+import { makeRecords } from '../records.js';
 
 const N = 6, V = 1 / N; // six voxels to a cell, each way and per step of height
 const SAVE = 'diorama.v1';
@@ -582,7 +583,6 @@ async function arrived() {
   const sv = load(); sv.stars[G.li] = Math.max(sv.stars[G.li] || 0, stars); store(sv);
   showWin(stars);
   if (Account.signedIn) {
-    Account.save('diorama', { stars: sv.stars });
     const total = totalStars(sv);
     Account.submit('diorama', 'stars', total, { islands: Object.keys(sv.stars).length }).then((r) => {
       if (r && r.mine && !$('#win').hidden) $('#win-rank').textContent = `별 ${total}개로 전체 ${r.mine.rank}위예요.`;
@@ -641,8 +641,25 @@ async function nope(x, z) {
 
 // ------------------------------------------------------------------ screens
 const $ = (s) => document.querySelector(s);
-function load() { try { return { stars: {}, ...JSON.parse(localStorage.getItem(SAVE)) }; } catch (_) { return { stars: {} }; } }
-function store(v) { try { localStorage.setItem(SAVE, JSON.stringify(v)); } catch (_) { /* private mode */ } }
+// the stars go to the account's file on the server (records.js); an account's and this browser's
+// put together keep the best of each island
+const cleanStars = (st) => {
+  const out = {};
+  for (const [k, v] of Object.entries(st || {})) { const n = Math.max(0, Math.min(3, v | 0)); if (n && +k >= 0 && +k < LEVELS.length) out[k] = n; }
+  return out;
+};
+const REC = makeRecords('diorama', {
+  empty: () => ({ stars: {} }),
+  legacyKey: SAVE,
+  merge: (cloud, here) => {
+    const a = cleanStars(cloud && cloud.stars), b = cleanStars(here && here.stars);
+    for (const [k, v] of Object.entries(b)) a[k] = Math.max(a[k] || 0, v);
+    return { stars: a };
+  },
+  onLoad: () => { if (!$('#menu').hidden) showMenu(); },
+});
+function load() { return { stars: { ...REC.data.stars } }; }
+function store(v) { REC.save({ stars: { ...v.stars } }); }
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const starHtml = (n) => '<em>' + '★'.repeat(n) + '</em>' + '★'.repeat(3 - n);
 
@@ -679,24 +696,16 @@ function showWin(stars) {
 // ------------------------------------------------------------------ the account (the STEMRUSH account, for every game here)
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const totalStars = (sv) => Object.values(sv.stars).reduce((a, b) => a + (b || 0), 0);
-// stars from another browser come here, and this browser's go there; the ranking gets the total
+// the ranking gets the total once the account's stars are in
 async function syncAccount() {
-  if (!Account.signedIn) return;
-  const cloud = await Account.load('diorama'), sv = load();
-  let changed = false;
-  for (const [k, v] of Object.entries((cloud && cloud.stars) || {})) {
-    const n = Math.max(0, Math.min(3, v | 0));
-    if (n > (sv.stars[k] || 0) && +k >= 0 && +k < LEVELS.length) { sv.stars[k] = n; changed = true; }
-  }
-  if (changed) store(sv);
-  if (JSON.stringify((cloud && cloud.stars) || {}) !== JSON.stringify(sv.stars)) Account.save('diorama', { stars: sv.stars });
-  if (totalStars(sv)) Account.submit('diorama', 'stars', totalStars(sv), { islands: Object.keys(sv.stars).length });
-  if (changed && !$('#menu').hidden) showMenu();
+  await REC.ready;
+  const sv = load();
+  if (Account.signedIn && totalStars(sv)) Account.submit('diorama', 'stars', totalStars(sv), { islands: Object.keys(sv.stars).length });
 }
 function renderAccount() {
   const el = $('#acct');
-  if (Account.signedIn) el.innerHTML = `<span><b>${esc(Account.name)}</b> 계정에 저장하고 있어요</span>`;
-  else el.innerHTML = '<span>로그인하면 별이 순위에 올라가고, 다른 기기에서도 이어서 할 수 있어요.</span><button class="btn" id="acct-in">로그인</button>';
+  if (Account.signedIn) el.innerHTML = `<span><b>${esc(Account.name)}</b> 계정의 기록 파일에 저장하고 있어요</span>`;
+  else el.innerHTML = '<span>로그인하면 별이 계정 파일로 저장되고, 순위에 올라가고, 다른 기기에서도 이어서 할 수 있어요.</span><button class="btn" id="acct-in">로그인</button>';
   $('#acct-in')?.addEventListener('click', () => Account.open());
 }
 Account.onChange(() => { renderAccount(); syncAccount(); });
