@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="100%" r="110%"><stop offset="0" stop-color="#4a2350"/><stop offset=".55" stop-color="#1b1440"/><stop offset="1" stop-color="#0a0916"/></radialGradient>
+    <radialGradient id="a" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#fff1d6"/><stop offset=".5" stop-color="#ff9a3d"/><stop offset="1" stop-color="#a8344f"/></radialGradient>
+    <radialGradient id="b" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#ffe3f3"/><stop offset=".5" stop-color="#ff7ac3"/><stop offset="1" stop-color="#7a2f8f"/></radialGradient>
+    <radialGradient id="c" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#e6f7ff"/><stop offset=".5" stop-color="#6fd0ff"/><stop offset="1" stop-color="#2b4fa8"/></radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#ff9a3d" stop-opacity=".55"/><stop offset="1" stop-color="#ff9a3d" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <circle cx="58" cy="76" r="56" fill="url(#glow)"/>
+  <circle cx="58" cy="76" r="37" fill="url(#a)" stroke="#fff" stroke-opacity=".45" stroke-width="1.6"/>
+  <ellipse cx="58" cy="76" rx="31" ry="12" transform="rotate(-28 58 76)" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.8"/>
+  <circle cx="85.4" cy="61.4" r="3" fill="#fff"/>
+  <circle cx="97" cy="38" r="19" fill="url(#b)" stroke="#fff" stroke-opacity=".45" stroke-width="1.4"/>
+  <circle cx="34" cy="26" r="11" fill="url(#c)" stroke="#fff" stroke-opacity=".45" stroke-width="1.2"/>
+  <text x="58" y="89" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="34" fill="#1a0b2e" fill-opacity=".85">Fe</text>
+</svg>

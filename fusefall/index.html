@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0916">
+<title>Fusefall</title>
+<meta name="description" content="원소를 떨어뜨려 같은 것끼리 융합하는 퍼즐. 수소에서 시작해 별까지 만들어 보세요.">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<style>
+:root {
+  --bg: #0a0916;
+  --ink: #f4f1ff;
+  --ink-2: rgba(232, 226, 255, .62);
+  --ink-3: rgba(232, 226, 255, .36);
+  --line: rgba(255, 255, 255, .1);
+  --hot: #ff8a4c;
+  --pink: #ff5fa2;
+  --playw: 360px;
+  --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); letter-spacing: -.01em;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+body { background: radial-gradient(120% 80% at 50% 0%, #1b1440 0%, #0a0916 62%); }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.app { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+/* ---------- the numbers above the reactor */
+.hud { width: max(300px, min(var(--playw), 100%)); display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto 40px; align-items: center; gap: 10px; padding: 8px 10px 6px; }
+.ic { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 255, 255, .06); color: var(--ink-2); text-decoration: none; }
+.ic:active { background: rgba(255, 255, 255, .12); }
+.ic svg { width: 20px; height: 20px; }
+.stat small, .next small { display: block; font-size: 11px; font-weight: 700; color: var(--ink-3); line-height: 1.2; }
+.stat b { display: block; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat.main b { font-size: 28px; letter-spacing: -.03em; transform-origin: left center; }
+.stat.main b.bump { animation: bump .22s ease-out; }
+.stat:not(.main) { text-align: right; }
+.stat:not(.main) b { font-size: 15px; color: var(--ink-2); }
+@keyframes bump { 30% { transform: scale(1.14); color: #ffd9a8; } }
+.next { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.next canvas { width: 40px; height: 40px; display: block; }
+
+.stage { position: relative; width: 100%; display: grid; place-items: center; min-height: 0; touch-action: none; cursor: pointer; }
+#view { display: block; border-radius: 0 0 18px 18px; touch-action: none; }
+
+/* ---------- the shockwave: fills as atoms fuse */
+.foot { width: max(300px, min(var(--playw), 100%)); padding: 8px 10px 10px; }
+.gauge { position: relative; width: 100%; height: 46px; border-radius: 14px; overflow: hidden; background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1px var(--line); text-align: left; }
+.gauge .fill { position: absolute; inset: 0; transform-origin: left center; transform: scaleX(var(--p, 0)); background: linear-gradient(90deg, rgba(255, 138, 76, .35), rgba(255, 95, 162, .5)); transition: transform .25s ease-out; }
+.gauge .lbl { position: relative; height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px; }
+.gauge b { font-size: 15px; font-weight: 800; }
+.gauge i { font-style: normal; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.gauge:disabled { cursor: default; }
+.gauge.ready { box-shadow: inset 0 0 0 1.5px #ffc79a, 0 0 22px rgba(255, 120, 90, .55); animation: ready 1s ease-in-out infinite; }
+.gauge.ready .fill { background: linear-gradient(90deg, var(--hot), var(--pink)); }
+.gauge.ready b, .gauge.ready i { color: #1a0b2e; }
+.gauge.ready:active { transform: scale(.98); }
+@keyframes ready { 50% { box-shadow: inset 0 0 0 1.5px #fff, 0 0 34px rgba(255, 120, 90, .85); } }
+
+/* ---------- the cards over the reactor: before a run, and after it */
+.sheet { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: rgba(8, 7, 18, .66); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+.card { width: min(368px, 100%); padding: 26px 22px 18px; border-radius: 24px; background: linear-gradient(180deg, rgba(44, 34, 92, .96), rgba(20, 15, 46, .98)); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), inset 0 0 0 1px var(--line); animation: rise .3s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes rise { from { transform: translateY(14px) scale(.96); opacity: 0; } }
+.kick { margin: 0; font-size: 13px; font-weight: 800; color: var(--hot); }
+.card h1 { margin: 2px 0 8px; font-size: 46px; line-height: 1; font-weight: 900; letter-spacing: -.045em; background: linear-gradient(100deg, #ffd08a, var(--hot) 45%, var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lead { margin: 0 0 14px; color: var(--ink-2); line-height: 1.6; }
+.ladder { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin: 0 0 14px; }
+.chip { flex: none; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50%; font-size: 10px; font-weight: 800; letter-spacing: -.04em; color: #170b30; background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 58%), var(--c); }
+.how { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
+.how li { padding-left: 14px; position: relative; }
+.how li::before { content: ""; position: absolute; left: 0; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--hot); }
+.acts { display: flex; gap: 8px; }
+.btn { flex: 1; display: grid; place-items: center; min-height: 52px; padding: 0 16px; border-radius: 15px; font-size: 16px; font-weight: 800; text-decoration: none; background: rgba(255, 255, 255, .09); transition: transform .1s; }
+.btn:active { transform: scale(.97); }
+.btn.go { flex: 1.6; color: #1a0b2e; background: linear-gradient(100deg, #ffc07a, var(--hot) 50%, var(--pink)); box-shadow: 0 10px 28px rgba(255, 110, 100, .35), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.acct { margin-top: 14px; padding: 11px 12px; border-radius: 13px; background: rgba(255, 255, 255, .05); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.acct b { color: var(--ink); }
+.acct button { flex: none; padding: 7px 13px; border-radius: 10px; font-weight: 800; background: rgba(255, 255, 255, .12); color: var(--ink); }
+.lib { display: block; margin-top: 12px; text-align: center; font-size: 13px; color: var(--ink-3); }
+
+.big { margin: 2px 0 0; font-size: 60px; line-height: 1.05; font-weight: 900; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; margin-left: 8px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 0; vertical-align: middle; color: #1a0b2e; background: linear-gradient(100deg, #ffe08a, var(--hot)); animation: ready 1s ease-in-out infinite; }
+.sub { margin: 4px 0 16px; font-size: 13.5px; color: var(--ink-2); }
+.rank { margin: 0 0 16px; }
+.rank ol { list-style: none; margin: 0; padding: 0; }
+.rank li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 9px; font-size: 14px; }
+.rank li:nth-child(odd) { background: rgba(255, 255, 255, .04); }
+.rank li.me { background: rgba(255, 138, 76, .2); box-shadow: inset 0 0 0 1px rgba(255, 138, 76, .45); }
+.rank li.gap { padding: 0 10px; background: none; color: var(--ink-3); }
+.rank .n { font-weight: 800; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.rank .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rank .v { font-weight: 800; font-variant-numeric: tabular-nums; }
+.rank p { margin: 0; padding: 11px 12px; border-radius: 13px; background: rgba(255, 255, 255, .05); font-size: 13px; line-height: 1.5; color: var(--ink-2); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rank p button { flex: none; padding: 7px 13px; border-radius: 10px; font-weight: 800; background: rgba(255, 255, 255, .12); color: var(--ink); }
+
+@media (max-height: 620px) {
+  .hud { padding: 4px 10px 3px; }
+  .stat.main b { font-size: 23px; }
+  .foot { padding: 5px 10px 6px; }
+  .gauge { height: 40px; }
+  .card { padding: 20px 20px 14px; }
+  .card h1 { font-size: 38px; }
+  .big { font-size: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .gauge.ready, .badge { animation: none; } .card { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hud">
+    <a class="ic" href="../" aria-label="게임 라이브러리로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <div class="stat main"><small>점수</small><b id="score">0</b></div>
+    <div class="stat"><small>최고</small><b id="best">0</b></div>
+    <div class="next"><small>다음</small><canvas id="next" width="80" height="80" aria-label="다음에 나올 원소"></canvas></div>
+    <button class="ic" id="mute" aria-label="소리" aria-pressed="false"></button>
+  </header>
+  <main class="stage" id="stage"><canvas id="view" aria-label="융합로"></canvas></main>
+  <footer class="foot">
+    <button class="gauge" id="pulse" disabled><span class="fill"></span><span class="lbl"><b>충격파</b><i id="pulse-tip">융합하면 차올라요</i></span></button>
+  </footer>
+</div>
+
+<section class="sheet" id="title" aria-label="Fusefall">
+  <div class="card">
+    <p class="kick">융합 퍼즐</p>
+    <h1>Fusefall</h1>
+    <p class="lead">원소를 떨어뜨려 같은 것끼리 닿게 하면 더 무거운 원소로 융합해요. 수소에서 시작해 별까지 만들어 보세요.</p>
+    <div class="ladder" id="ladder" aria-label="융합 순서"></div>
+    <ul class="how">
+      <li>끌어서 자리를 잡고, 손을 떼면 떨어져요.</li>
+      <li>융합이 연달아 일어나면 점수가 곱으로 붙어요.</li>
+      <li>원소가 점선 위에 2초 넘게 머물면 끝나요.</li>
+    </ul>
+    <div class="acts"><button class="btn go" id="start">시작</button><button class="btn" id="fresh" hidden>새 게임</button></div>
+    <div class="acct" id="acct"></div>
+    <a class="lib" href="../">게임 라이브러리</a>
+  </div>
+</section>
+
+<section class="sheet" id="over" aria-label="결과" hidden>
+  <div class="card">
+    <p class="kick">융합 종료</p>
+    <p class="big"><span id="over-score">0</span><span class="badge" id="over-new" hidden>최고 기록</span></p>
+    <p class="sub" id="over-sub"></p>
+    <div class="rank" id="rank"></div>
+    <div class="acts"><button class="btn go" id="again">다시 하기</button><a class="btn" href="../">라이브러리</a></div>
+  </div>
+</section>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>

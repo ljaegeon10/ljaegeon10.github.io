@@ -101,6 +101,15 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .art-fishing { background: #3a98ad url(art/fishing.jpg) 50% 45% / cover no-repeat; }
 .art-afterschool { background: #2a2f33 url(art/afterschool.jpg) 50% 50% / cover no-repeat; }
 
+/* ---------- Fusefall and Pingstorm: drawn here, the way the games draw themselves */
+.art-fusefall { background: radial-gradient(90% 130% at 72% 112%, #5a2a4c 0%, #1f1646 46%, #0d0e13 88%); }
+.art-pingstorm { background: linear-gradient(180deg, #11295a 0%, #0a1430 55%, #0d0e13 100%); }
+.art-fusefall svg, .art-pingstorm svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.art-fusefall .drop { animation: drop 3.2s cubic-bezier(.5, 0, .9, .5) infinite; }
+.art-pingstorm .ball { animation: blink 1.4s ease-in-out infinite; }
+@keyframes drop { 0%, 30% { transform: translateY(0); } 62%, 100% { transform: translateY(96px); } }
+@keyframes blink { 50% { opacity: .55; } }
+
 /* ---------- the account: one for every game (the STEMRUSH account) */
 .rail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .me { position: relative; flex: none; }
@@ -141,13 +150,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .shelf { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
   .tile { width: auto; min-width: 200px; }
   .hero { height: 38vh; min-height: 220px; }
+  .art-fusefall svg, .art-pingstorm svg { height: 74%; overflow: visible; }   /* the title sits over the lower part of the picture here */
   .body { margin-top: -70px; padding: 0 20px 40px; }
   .cols { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .tagline { font-size: 16px; }
   .art-stemrush .rec { width: 30vh; right: -6%; }
   .art-well .eye { width: 26vh; }
 }
-@media (prefers-reduced-motion: reduce) { .art-stemrush .rec, .art-well .eye, .art-well .hero-sprite { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .art-stemrush .rec, .art-well .eye, .art-well .hero-sprite, .art-fusefall .drop, .art-pingstorm .ball { animation: none; } }
 </style>
 </head>
 <body>
@@ -211,6 +221,26 @@ const GAMES = [
     keys: [['이동', 'W A S D / 왼쪽 엄지'], ['기본 공격', '클릭 / Space / 큰 버튼'], ['기술', 'Q E'], ['궁극기', 'R'], ['장비 제작', '1 2 3'], ['터치로 조준', '버튼을 누른 채 끌기']],
     tags: ['PC', '태블릿', '휴대폰', '키보드', '터치', '온라인 3인 분대', '최대 30명'],
   },
+  {
+    id: 'fusefall', title: 'Fusefall', color: '240, 112, 92', icon: 'art/fusefall-icon.svg',
+    url: 'https://ljaegeon10.github.io/fusefall/', kicker: '융합 퍼즐',
+    tagline: '원소를 떨어뜨려 같은 것끼리 붙이면 더 무거운 원소로 융합합니다. 수소에서 시작해 별까지 만드는 한 손 퍼즐입니다.',
+    about: ['수소, 헬륨, 탄소, 산소 순서로 열한 단계가 있습니다. 같은 원소 둘이 닿으면 다음 원소 하나가 되고, 방금 생긴 원소가 곧바로 또 융합하면 연쇄가 되어 점수가 곱으로 붙습니다.',
+      '융합할 때마다 충격파 게이지가 차오릅니다. 가득 차면 눌러서 통 안을 한 번 흔들 수 있습니다. 원소가 점선 위에 2초 넘게 머물면 끝납니다.',
+      '하던 판은 이 기기에 저장되어 나중에 이어서 할 수 있습니다. 로그인하면 최고 점수가 순위에 올라갑니다.'],
+    keys: [['자리 잡기', '끌기 / ← →'], ['떨어뜨리기', '손 떼기 / Space'], ['충격파', '아래 버튼 / Shift'], ['소리 끄기', 'M']],
+    tags: ['휴대폰', '태블릿', 'PC', '터치', '한 손', '이어하기'],
+  },
+  {
+    id: 'pingstorm', title: 'Pingstorm', color: '58, 160, 245', icon: 'art/pingstorm-icon.svg',
+    url: 'https://ljaegeon10.github.io/pingstorm/', kicker: '블록 깨기',
+    tagline: '한 번 조준하면 가진 공이 전부 쏟아져 나갑니다. 숫자만큼 맞혀 블록을 부수고, 블록이 바닥에 닿기 전에 버티는 게임입니다.',
+    about: ['차례마다 블록이 한 줄씩 내려오고, 새 줄의 숫자는 라운드만큼 커집니다. 고리를 맞히면 공이 하나 늘어나서, 오래 버틸수록 공 수십 개가 한꺼번에 튀어 다닙니다.',
+      '마름모는 그 줄 전체를 때리는 레이저이고, 점선 블록은 부서질 때 주변 여덟 칸을 함께 터뜨리는 폭탄입니다. 블록을 부수면 폭풍 게이지가 차고, 가득 찼을 때 장전하면 다음 차례에는 공이 맞을 때마다 주변 블록으로 번개가 튑니다.',
+      '공이 오래 돌면 저절로 빨리 감기가 되고, 회수 버튼으로 바로 불러들일 수도 있습니다. 하던 판은 이 기기에 저장됩니다. 로그인하면 최고 점수와 라운드가 순위에 올라갑니다.'],
+    keys: [['조준', '끌기 / ← →'], ['발사', '손 떼기 / Space'], ['폭풍 장전', '아래 버튼 / S'], ['공 회수', '회수 버튼 / R'], ['소리 끄기', 'M']],
+    tags: ['휴대폰', '태블릿', 'PC', '터치', '한 손', '이어하기'],
+  },
 ];
 
 // the rankings each game keeps on the STEMRUSH server (STEMRUSH has its own)
@@ -226,6 +256,11 @@ const RANKINGS = {
     { id: 'wins', label: '우승', fmt: (v) => `${v}회` },
     { id: 'kills', label: '처치', fmt: (v) => `${v}명` },
     { id: 'rounds', label: '라운드', fmt: (v) => `${v}회` },
+  ],
+  fusefall: [{ id: 'score', label: '최고 점수', fmt: (v) => `${Math.round(v).toLocaleString('ko-KR')}점`, extra: (e) => (e.tier ? `${e.tier}까지` : '') }],
+  pingstorm: [
+    { id: 'score', label: '최고 점수', fmt: (v) => `${Math.round(v).toLocaleString('ko-KR')}점`, extra: (e) => (e.round ? `${e.round}라운드` : '') },
+    { id: 'round', label: '라운드', fmt: (v) => `${v}라운드`, extra: (e) => (e.balls ? `공 ${e.balls}개` : '') },
   ],
 };
 const KEY = 'library.v1';
@@ -257,6 +292,40 @@ function artFor(g) {
       return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-opacity=".45"/>`;
     }).join('');
     return `<div class="art art-stemrush"><svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">${paths}</svg><div class="rec"></div></div>`;
+  }
+  if (g.id === 'fusefall') {
+    // a pile of atoms in the reactor, and one more on its way down
+    const orbs = [[905, 322, 118, '#43cfe6', 'Fe'], [700, 372, 82, '#a8e63f', 'Si'], [1092, 236, 66, '#ffd84a', 'Mg'], [756, 238, 52, '#ff9a3d', 'Ne'], [1012, 150, 44, '#ff6b6b', 'O'],
+      [640, 262, 34, '#ff7ac3', 'C'], [876, 170, 27, '#a892ff', 'He'], [588, 346, 20, '#6fd0ff', 'H'], [1128, 140, 20, '#6fd0ff', 'H']];
+    const orb = ([x, y, r, c, sym], cls = '') => `<g${cls}><circle cx="${x}" cy="${y}" r="${r * 1.3}" fill="${c}" opacity=".3" filter="url(#ff-blur)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>
+      <circle cx="${x}" cy="${y}" r="${r}" fill="url(#ff-dark)"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#ff-lit)"/>
+      <ellipse cx="${x}" cy="${y}" rx="${r * .84}" ry="${r * .34}" transform="rotate(-28 ${x} ${y})" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="${Math.max(1.2, r * .04)}"/>
+      <circle cx="${x}" cy="${y}" r="${r - 1}" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.6"/>
+      <text x="${x}" y="${y + r * .3}" text-anchor="middle" font-size="${r * (sym.length > 1 ? .78 : .98)}" font-weight="800" fill="#170b30" fill-opacity=".85">${sym}</text></g>`;
+    return `<div class="art art-fusefall" role="img" aria-label="쌓여 있는 원소들 위로 떨어지는 헬륨"><svg viewBox="0 0 1200 460" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs><filter id="ff-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter>
+      <radialGradient id="ff-lit" cx="34%" cy="28%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="ff-dark" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#1a0b3a" stop-opacity="0"/><stop offset="1" stop-color="#1a0b3a" stop-opacity=".45"/></radialGradient></defs>
+      <path d="M822 86V460" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-dasharray="4 10"/>
+      ${orbs.map((o) => orb(o)).join('')}${orb([822, 48, 27, '#a892ff', 'He'], ' class="drop"')}</svg></div>`;
+  }
+  if (g.id === 'pingstorm') {
+    // numbered blocks, a stream of balls on its way up to them, and a spark between two of them
+    const hue = (n) => `hsl(${(190 + Math.min(1, n / 34) * 190) % 360} 86% ${n > 6 && n < 16 ? 70 : 62}%)`;
+    const rows = [[20, 20, 0, 40, 20, 0, 20], [0, 19, 7, 19, 0, 12, 38], [3, 0, 15, 0, 9, 0, 0]];
+    const blocks = rows.map((row, j) => row.map((n, i) => (n ? `<rect x="${572 + i * 90}" y="${28 + j * 90}" width="82" height="82" rx="15" fill="${hue(n)}"/><rect x="${578 + i * 90}" y="${34 + j * 90}" width="70" height="26" rx="9" fill="#fff" opacity=".17"/>
+      <text x="${613 + i * 90}" y="${82 + j * 90}" text-anchor="middle" font-size="34" font-weight="800" fill="#08142a">${n}</text>` : '')).join('')).join('');
+    // the stream comes up from the left, hits the 15 from below and leaves to the right
+    const at = (k) => (k < 7 ? [300 + (793 - 300) * (k + 1) / 7, 470 - 170 * (k + 1) / 7] : [793 + 397 * (k - 6) / 6, 300 + 137 * (k - 6) / 6]);
+    const balls = [...Array(12).keys()].map(at);
+    return `<div class="art art-pingstorm" role="img" aria-label="숫자 블록에 줄지어 부딪혀 튀는 공들"><svg viewBox="0 0 1200 460" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs><radialGradient id="ps-halo"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".4" stop-color="#8fe6ff" stop-opacity=".25"/><stop offset="1" stop-color="#8fe6ff" stop-opacity="0"/></radialGradient></defs>
+      ${blocks}<rect x="752" y="208" width="82" height="82" rx="15" fill="#fff" opacity=".4"/>
+      <circle cx="793" cy="69" r="17" fill="none" stroke="#8fe6ff" stroke-width="4.5"/><circle cx="793" cy="69" r="7" fill="#fff"/>
+      <path d="M940 159h66" stroke="#ffe45c" stroke-opacity=".6" stroke-width="3" stroke-dasharray="4 8"/><path d="m973 144 15 15-15 15-15-15z" fill="#ffe45c"/>
+      <path d="M802 236 828 224 818 204 850 196 844 176 872 166" fill="none" stroke="#ffe45c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M300 470 793 300 1190 437" fill="none" stroke="#8fe6ff" stroke-opacity=".3" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round"/>
+      ${balls.map(([x, y], i) => `<g class="ball" style="animation-delay:${-i * .1}s"><circle cx="${x}" cy="${y}" r="26" fill="url(#ps-halo)"/><circle cx="${x}" cy="${y}" r="9" fill="#fff"/></g>`).join('')}</svg></div>`;
   }
   if (g.id === 'diorama') return '<div class="art art-diorama" role="img" aria-label="바다 위 복셀 섬"></div>';
   if (g.id === 'afterschool') return '<div class="art art-afterschool" role="img" aria-label="해 질 녘 복셀 섬의 종탑 앞에 선 다섯 클래스"></div>';

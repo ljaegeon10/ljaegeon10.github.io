@@ -1,8 +1,18 @@
 # 게임 라이브러리
 
-https://ljaegeon10.github.io/ : STEMRUSH, The Well Below, Postmark, Ripplecast, Afterbell을 한곳에서 고르고 실행하는 페이지입니다.
+https://ljaegeon10.github.io/ : STEMRUSH, The Well Below, Postmark, Ripplecast, Afterbell, Fusefall, Pingstorm을 한곳에서 고르고 실행하는 페이지입니다.
 
 ## Postmark (`diorama/`)
 
 https://ljaegeon10.github.io/diorama/ : 레버로 섬의 길을 바꿔 우체부를 우체통까지 보내는 복셀 퍼즐입니다.
 `levels.js`에 섬이, `logic.js`에 규칙과 풀이기(가장 적은 레버 횟수 계산)가, `game.js`에 그리기와 조작이 있습니다.
+
+## Fusefall (`fusefall/`)
+
+https://ljaegeon10.github.io/fusefall/ : 원소를 떨어뜨려 같은 것끼리 융합하는 퍼즐입니다. 수소에서 별까지 열한 단계가 있습니다.
+`game.js` 하나에 원 물리, 그리기, 소리(Web Audio로 직접 만듦)가 모두 들어 있고, 그림 파일은 `icon.svg`뿐입니다.
+
+## Pingstorm (`pingstorm/`)
+
+https://ljaegeon10.github.io/pingstorm/ : 조준 한 번에 공을 전부 쏟아붓는 숫자 블록 깨기입니다. 고리, 레이저, 폭탄, 폭풍(번개)이 있습니다.
+구성은 Fusefall과 같습니다. 두 게임의 순위표는 STEMRUSH 서버 `server.py`의 `GameBoards.BOARDS`에 있습니다.
