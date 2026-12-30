@@ -5,21 +5,21 @@ import { CAST, ownerOf, GIFTS, LEVELS, levelOf, LEVEL_GIFT } from './cast.js';
 import { Bench, Stand, picture } from './scene.js';
 import { AT, BONDS } from './bonds.js';
 import { sfx, vol, level, hold, speak, gasp, hush, ready } from './sound.js';
+import * as keep from './save.js';
 
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), num = (n) => Math.round(n).toLocaleString('ko-KR'), one = (a) => a[Math.floor(Math.random() * a.length)];
 const P = R.P;
 
-/* ================================================================ what is kept (in this browser) */
-const KEY = 'haremware';
+/* ================================================================ what is kept (save.js says where) */
 const fresh = () => ({ v: 1, pay2: 1, credit: 1500, si: 40, uid: 1, items: [], seen: {}, build: R.emptyBuild(), wafers: {}, host: 'all', wish: null, love: {}, met: [], partner: 'matera', talked: {}, energy: 3, jobs: [], done: 0, best: 0, tier: 'F', paid: 0, farm: null, opened: 0, mute: false, intro: 0, bond: {}, said: {}, lounge: { at: 0, who: [], pat: {} }, wall: null, vol: { music: 0.5, voice: 1, sfx: 0.8 } });
 let S = fresh();
-try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.v === 1) { S = { ...fresh(), ...o }; S.build = { ...R.emptyBuild(), ...o.build }; S.vol = { ...fresh().vol, ...o.vol };
+try { const o = await keep.open(); if (o) { S = { ...fresh(), ...o }; S.build = { ...R.emptyBuild(), ...o.build }; S.vol = { ...fresh().vol, ...o.vol };
   // jobs and farms from before the raise get it too
   if (!o.pay2) { for (const j of S.jobs) if (j.pay) j.pay = Math.round(j.pay * 0.2) * 10; if (S.farm) S.farm.rate = Math.round(150 + (S.farm.rate - 40) / 0.3); } } } catch (_) { /* a new game */ }
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(store, 200); };
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* private mode: this visit only */ } };
-addEventListener('pagehide', store);
+const store = () => keep.put(S);
+keep.watch(store);
 const volume = () => { Object.assign(vol, S.vol, { off: S.mute }); level(); }; volume();
 
 /* items: { u, id, q }. A build holds the item itself, so an item is free when no build has its u */
@@ -301,13 +301,16 @@ document.addEventListener('click', (e) => {
   else if (d.kind) { kind = d.kind; sfx.tap(); drawBook(); } else if (d.part) sheet(d.part);
   else if (d.scrap) { const i = S.items.findIndex((x) => x.u === +d.scrap), p = P(S.items[i]); S.items.splice(i, 1); S.si += R.SCRAP[p.rar]; sfx.scrap(); save(); coin(); sheet(p.id); if (page === 'book') drawBook(); }
   else if (d.craft) { const p = byId[d.craft]; if (S.si < R.CRAFT[p.rar]) return; S.si -= R.CRAFT[p.rar]; const { it, news } = give(p.id, R.rollQ(62)); save(); coin(); sfx.snap(); sfx.rare(p.rar, 0.25); react(it); reveal(it); for (const [k, x] of news) meet(k, x); if (page === 'book') drawBook(); }
-  else if (t.id === 'go') power(); else if (t.id === 'view') bench?.home(S.build); else if (t.id === 'mute') sounds(); else if ('hush' in d) { S.mute = !S.mute; save(); volume(); sounds(); } else if (t.id === 'swapw') swapWafer(); else if (t.id === 'scrapn') scrapLow(); else if (t.id === 'yes') { const f = yes; yes = null; closePop(); f?.(); }
+  else if (t.id === 'go') power(); else if (t.id === 'view') bench?.home(S.build); else if (t.id === 'mute') sounds(); else if (t.id === 'acct') account(); else if (t.id === 'signin') { store(); closePop(); keep.signIn(); } else if (t.id === 'signout') { t.disabled = true; store(); keep.signOut(); } else if ('hush' in d) { S.mute = !S.mute; save(); volume(); sounds(); } else if (t.id === 'swapw') swapWafer(); else if (t.id === 'scrapn') scrapLow(); else if (t.id === 'yes') { const f = yes; yes = null; closePop(); f?.(); }
 });
 let yes = null; const ask = (text, label, f) => { yes = f; pop(`<div class="fail"><h2>${text}</h2><div class="row"><button class="big" id="yes">${label}</button><button class="alt" data-close>그만두기</button></div></div>`, 'mini'); };
 const wall = () => { document.body.style.setProperty('--wall', `url(art/${S.wall ? S.wall + '-memory' : 'workshop'}.webp)`); };
 $('#tale').addEventListener('click', (e) => { if (!e.target.closest('button')) { sfx.tap(); $('#tale').next?.(); } }); $('#tale').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) { e.preventDefault(); $('#tale').next?.(); } });
 const SOUNDS = { music: '배경음악', voice: '목소리', sfx: '효과음' };
 function sounds() { pop(`<div class="vols"><h2>소리</h2>${Object.entries(SOUNDS).map(([k, n]) => `<label>${n}<input type="range" min="0" max="100" value="${Math.round(S.vol[k] * 100)}" data-vol="${k}" ${S.mute ? 'disabled' : ''}></label>`).join('')}<div class="row"><button class="big" data-close>닫기</button><button class="alt" data-hush>${S.mute ? '소리 켜기' : '모두 끄기'}</button></div></div>`, 'mini'); }
+const KEPT = { account: '이 계정에 저장되고 있어요. 다른 기기에서도 로그인하면 이어서 할 수 있어요.', waiting: '지금은 서버에 연결되지 않아요. 그동안은 이 브라우저에 저장하고, 다시 연결되면 계정으로 보내요.', full: '저장할 내용이 너무 커서 계정에 넣지 못했어요. 겹치는 부품을 분해해 주세요. 그동안은 이 브라우저에 저장돼요.' };
+function account() { const k = keep.status(); pop(k.name ? `<div class="fail"><h2>${esc(k.name)}</h2><p>${KEPT[k.where] || KEPT.waiting}</p><div class="row"><button class="big" data-close>닫기</button><button class="alt" id="signout">로그아웃</button></div></div>` : `<div class="fail"><h2>계정에 저장하기</h2><p>로그인하면 PC와 휴대폰에서 같은 게임을 이어 할 수 있어요. STEMRUSH 계정을 그대로 쓰고, 지금까지 한 게임도 계정으로 옮겨져요.</p><div class="row"><button class="big" id="signin">로그인</button><button class="alt" data-close>나중에</button></div></div>`, 'mini'); }
+const showWho = () => { const k = keep.status(), el = $('#acct'); el.textContent = k.name || '로그인'; el.classList.toggle('off', !!k.name && k.where !== 'account'); }; keep.onStatus(showWho); showWho();
 function swapWafer() { const w = wafer(), left = w.dies.some((d, i) => byId[d].rar >= 3 && !w.open.includes(i)), cost = w.open.length && !left ? 0 : R.WAFER_COST; if (S.credit < cost) { toast('크레딧이 모자라요.'); sfx.no(); return; } const f = () => { S.credit -= cost; S.wafers[S.host] = R.newWafer(hostKinds(S.host), S.wish); shown = null; save(); sfx.swap(); drawWafer(); }; if (cost) ask(`SSR이 아직 숨어 있어요. ${num(cost)} 크레딧을 내고 바꿀까요?`, '바꾸기', f); else f(); }
 function scrapLow() {   // spare N and R parts, keeping the best of each
   const u = used(), best = {}; for (const x of S.items) if (!best[x.id] || x.q > best[x.id].q) best[x.id] = x; const out = S.items.filter((x) => P(x).rar <= 1 && !u.has(x.u) && best[x.id] !== x && !P(x).module); if (!out.length) { toast('겹치는 N, R 부품이 없어요.'); return; }
@@ -331,6 +334,7 @@ addEventListener('resize', layout);
 try { bench = new Bench($('#stage'), { onPick: (key) => { if (running || page !== 'build') return; const k = key?.startsWith('ram') ? key.replace(/b$/, '') : key, it = k && itemAt(k); if (!it) return; const p = P(it); mood(ownerOf(p), 'idle'); pop(`<div class="wow r${p.rar}">${pic(p.id)}<h2>${esc(p.name)}</h2><p>${esc(R.brief(p))}</p><div>${rTag(p.rar)}${qTag(it.q)}</div><div class="row"><button class="big" data-close>그대로 두기</button><button class="alt" data-off="${k}">빼기</button></div></div>`, 'mini'); } }); bench.landed = () => sfx.snap(); } catch (err) { console.error(err); toast('이 브라우저에서는 3D 화면을 띄울 수 없어요. 조립은 목록으로 할 수 있어요.'); }
 if (S.items.length && !S.items.some((x) => ['ssd', 'hdd'].includes(P(x).kind))) { const { it } = give('hdd:caviar-blue-500gb', 66); S.build = R.put(S.build, it).b || S.build; save(); }   // a save from before there were drives
 if (!S.items.length) { STARTER.forEach((id) => give(id, 66)); save(); }
+{ const t = keep.note(); if (t) setTimeout(() => toast(t), 600); }
 wall(); badge(); go('build'); drawBuild(true); bench?.home(S.build); mood(S.partner, S.intro ? 'idle' : 'join');
 if (!S.intro) { S.intro = 1; save(); pop(`<div class="meet" style="--c:${CAST.matera.color}"><img src="art/matera.webp" alt="Matera"><div><p>처음 오셨군요</p><h2>Haremware</h2><p>웨이퍼에서 부품을 뽑아 작업대에서 직접 조립하고, 벤치를 돌려 티어를 올리는 게임이에요. 부품마다 맡은 사람이 있고, 가까워지면 메시지가 와요.</p><p>첫 PC에 쓸 부품을 한 벌 챙겨 뒀어요. 아래 칸에서 <b>메인보드</b>부터 눌러 보세요.</p><button class="big" data-close>조립 시작</button></div></div>`, 'mini'); } else if (farmDue() > 20) farm(false);
 if (/[?&]test\b/.test(location.search)) Object.assign(window, { S, R, bench, byId, PARTS, go, mount, unmount, power, give, drawBuild, openDie, wafer, store, used, paste, tale, addLove, pat, answer, drawLounge });

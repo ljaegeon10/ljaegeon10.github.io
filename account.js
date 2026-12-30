@@ -17,11 +17,11 @@ const clientId = () => {
 const listeners = new Set();
 const tell = () => listeners.forEach((fn) => { try { fn(Account); } catch (_) { /* a listener's own problem */ } });
 
-async function call(path, { method = 'GET', body, ms = 10000 } = {}) {
+async function call(path, { method = 'GET', body, ms = 10000, keepalive = false } = {}) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
   try {
     const r = await fetch(Account.server() + path, {
-      method, signal: ctl.signal,
+      method, signal: ctl.signal, keepalive,
       headers: { 'X-Stemrush-Client': clientId(), ...(Account.token ? { 'X-Stemrush-Token': Account.token } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -71,6 +71,9 @@ export const Account = {
   /** a game's progress kept with the account (null when there is none, or when signed out) */
   async load(game) { if (!this.token) return null; try { return (await call(`/api/games/${game}/save`)).data; } catch (_) { return null; } },
   async save(game, data) { if (!this.token) return false; try { await call(`/api/games/${game}/save`, { method: 'PUT', body: { data } }); return true; } catch (_) { return false; } },
+  /** the same two, but they throw when the server can't be reached: for a game that must not take that for an empty account */
+  async fetchSave(game, ms = 10000) { return (await call(`/api/games/${game}/save`, { ms })).data; },
+  putSave(game, data, keepalive = false) { return call(`/api/games/${game}/save`, { method: 'PUT', body: { data }, keepalive }); },
   /** the sign-in box; resolves with the name, or '' if closed */
   open(mode = 'login') { return openDialog(mode); },
 };

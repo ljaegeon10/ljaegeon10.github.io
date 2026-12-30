@@ -21,6 +21,6 @@ https://ljaegeon10.github.io/pingstorm/ : 조준 한 번에 공을 전부 쏟아
 
 https://ljaegeon10.github.io/haremware/ : 웨이퍼에서 PC 부품을 뽑아 조립하고, 부품을 맡은 동료들과 친해지는 게임입니다.
 `parts.js`에 부품 자료가, `rules.js`에 규칙(호환, 전력, 발열, 병목, 벤치, 웨이퍼, 의뢰)이, `models.js`에 부품 3D 모델이, `scene.js`에 작업대가, `cast.js`에 동료들의 대사가, `bonds.js`에 메시지와 인연 스토리가, `sound.js`에 소리 재생이, `game.js`에 화면과 저장이 있습니다.
-벤치 점수는 공개된 결과를 바탕으로 한 어림값입니다. 기록은 브라우저(`localStorage`의 `haremware`)에만 저장됩니다. `art/`의 동료 그림은 이미지 모델(WAI-Illustrious)로 그렸습니다.
+벤치 점수는 공개된 결과를 바탕으로 한 어림값입니다. 진행은 로그인하면 계정별 파일(STEMRUSH 서버의 `game_saves/<계정>/haremware.json`)에, 로그인하지 않으면 브라우저(`localStorage`의 `haremware`)에 저장됩니다(`save.js`). `art/`의 동료 그림은 이미지 모델(WAI-Illustrious)로 그렸습니다.
 
 소리는 모두 파일이고, 출처는 [`haremware/sound/README.md`](haremware/sound/README.md)에 있습니다. `voice/<동료>/<번호>.mp3`의 번호는 한국어 대사를 FNV-1a로 셈한 값입니다. `cast.js`나 `bonds.js`의 대사를 고치면 그 줄은 새로 녹음할 때까지 소리 없이 글자만 나옵니다.

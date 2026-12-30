@@ -39,7 +39,7 @@ body:not([data-page="build"]) #stage, body:not([data-page="build"]) #guide { vis
 nav { display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--deep); }
 nav button { padding: 9px 18px; border-radius: 7px; font-weight: 600; color: rgba(255, 255, 255, .7); } nav button:hover { color: #fff; }
 nav button[aria-current="page"] { background: var(--paper); color: var(--ink); }
-.purse { margin-left: auto; display: flex; gap: 18px; align-items: baseline; } .purse span { font-size: 13px; color: rgba(255, 255, 255, .72); } .purse b { margin-left: 6px; font-size: 18px; color: #fff; } .purse button { min-height: 44px; padding: 0 4px; margin: -12px 0; font-size: 14px; color: rgba(255, 255, 255, .8); } .purse button:hover { color: #fff; }
+.purse { margin-left: auto; display: flex; gap: 18px; align-items: baseline; } .purse span { font-size: 13px; color: rgba(255, 255, 255, .72); } .purse b { margin-left: 6px; font-size: 18px; color: #fff; } .purse button { min-height: 44px; padding: 0 4px; margin: -12px 0; font-size: 14px; color: rgba(255, 255, 255, .8); } .purse button:hover { color: #fff; } #acct { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #acct.off { color: #f0b48f; }
 
 /* ---------- buttons */
 .big { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 10px 22px; border-radius: 8px; background: var(--gold); color: #2a1e05; font-weight: 700; box-shadow: 0 3px 0 #9b7424; transition: transform .1s, box-shadow .1s; }
@@ -112,7 +112,7 @@ nav button { position: relative; } #mail { position: absolute; top: 2px; right: 
 
 /* ---------- the window on top */
 #pop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(9, 30, 37, .62); } #pop .box { max-height: 100%; overflow-y: auto; border-radius: 8px; background: var(--paper); box-shadow: 0 24px 60px rgba(0, 0, 0, .4); padding: 26px 28px; width: min(100%, 780px); } #pop.mini .box { width: min(100%, 460px); } #pop h2 { font-size: 24px; line-height: 1.25; letter-spacing: -.02em; }
-.fail ul { margin: 14px 0 20px; } .fail li, .hint li { padding: 8px 0; border-bottom: 1px solid var(--line); } .fail .row { margin-top: 18px; }
+.fail ul { margin: 14px 0 20px; } .fail li, .hint li { padding: 8px 0; border-bottom: 1px solid var(--line); } .fail .row { margin-top: 18px; } .fail h2 + p { margin-top: 8px; }
 .wow { text-align: center; display: grid; gap: 8px; justify-items: center; } .wow .pic { height: 230px; } .wow.r3 .pic, .wow.r4 .pic { animation: rise .5s cubic-bezier(.2, .9, .3, 1.2); } .wow > p:first-child { font-weight: 800; font-size: 18px; color: var(--r0); } .wow.r2 > p:first-child { color: var(--r2); } .wow.r3 > p:first-child { color: var(--r3); } .wow.r4 > p:first-child { color: var(--r4); } .wow .big { margin-top: 10px; }
 .vols { display: grid; gap: 16px; } .vols label { display: grid; grid-template-columns: 5.5em 1fr; gap: 14px; align-items: center; min-height: 44px; } .vols input { width: 100%; accent-color: var(--ink); } .vols input:disabled { opacity: .4; }
 #pop:has(.meet) .box { width: min(100%, 760px); padding: 0; } .meet { display: grid; grid-template-columns: 300px 1fr; min-height: 400px; } .meet > img { width: 100%; height: 100%; max-height: 440px; object-fit: cover; object-position: top; background: color-mix(in srgb, var(--c) 45%, #fff); } .meet > div { padding: 30px; display: flex; flex-direction: column; gap: 12px; justify-content: center; align-items: flex-start; } .meet h2 { font-size: 34px !important; } .meet blockquote { font-size: 17px; }
@@ -150,7 +150,7 @@ nav button { position: relative; } #mail { position: absolute; top: 2px; right: 
 <div class="top">
   <a class="home" href="../">게임 라이브러리</a>
   <nav aria-label="화면"><button data-go="build">조립</button><button data-go="wafer">웨이퍼</button><button data-go="jobs">의뢰</button><button data-go="lounge">라운지<i id="mail" hidden></i></button><button data-go="cast">동료</button><button data-go="book">도감</button></nav>
-  <div class="purse"><span>크레딧<b id="credit">0</b></span><span>실리콘<b id="si">0</b></span><button id="mute">소리</button></div>
+  <div class="purse"><span>크레딧<b id="credit">0</b></span><span>실리콘<b id="si">0</b></span><button id="mute">소리</button><button id="acct">로그인</button></div>
 </div>
 <div id="guide"><div id="bubble" role="status"></div><img alt=""></div>
 <div class="sheet" id="build">
