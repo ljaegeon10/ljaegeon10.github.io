@@ -15,7 +15,7 @@ export function stepPro(G) {
   if (q.ph >= 2 && p.x > EDGE - 40) { G.key.l = G.key.r = 0; G.key.j = 0; } if (q.ph < 3 || !p.on) { G.solids = G.S.solids; G.stepP(); } else p.vx = 0; p.n = 2; if (p.y > 420) { const [x, y] = G.safe; G.resetP(x, y); G.old = 1; G.fadeTo('#0b0712', 1, 0); setTimeout(() => G.fadeTo('#0b0712', 0, .35), 140); G.hint(G.touch ? '오른쪽 단추로 뛰어 건넌다' : '스페이스로 뛰어 건넌다'); G.hintT = 3; }
   if (q.wave > 0) q.wave -= DT; for (const b of q.birds) { b.x -= b.s * DT * q.k; if (b.x < -20) b.x += 2900; }
   if (!q.ph) { // 배가 도시 위를 지난다
-    q.sx += ((p.x + 150 + 60 * sin(q.t * .4)) - q.sx) * 0.012; q.sy = 74 + Math.max(0, G.gy() - 20) + 4 * sin(q.t * 1.1);
+    q.sx += ((p.x + 150 + p.vx * .6 + 40 * sin(q.t * .4)) - q.sx) * 0.016; q.sy = 64 + Math.max(0, G.gy() - 20) + 4 * sin(q.t * 1.1);
     once('a1', p.x > 230, () => { G.hint(''); G.say('“아빠, 보여? 나 지금 우리 집 위야!”', 1, 4); G.snd.fx('radio', .2, 1.2, .5); }); once('a2', p.x > 660, () => { G.say('“손 흔들어 줘. 왼손!”', 1, 3.4); q.wave = 2.6; }); once('a3', p.x > 1120, () => { G.say('“그 노래 불러 줘. 끝까지는 말고.”', 1, 4.4); q.lu = q.clk + .4; G.snd.lull(0, .4, .2); }); once('a5', p.x > 1520, () => G.say('“마흔 바퀴 다 돌았어. 내일이면 집이래, 배가.”', 1, 3.4)); once('a4', p.x > 1800, () => { G.say('“어… 아빠, 배가 이상해.”', 1, 2.6); q.warn = 0.01; });
     if (q.warn) { q.warn += DT; if (q.warn > 1.7) { q.ph = 1; q.fx = q.sx; q.fy = q.sy; q.t1 = 0; G.shake(14); G.stopF(10, 'stop'); G.flash = 0; G.snd.fx('boom', 1); G.snd.fx('wall', 1, .7); G.snd.fx('hurt', .6); G.ring(q.sx, q.sy, 0xffffff, 120); for (let i = 0; i < 26; i++) q.bits.push({ x: q.sx, y: q.sy, vx: (hash1(i, 1) - .4) * 170, vy: (hash1(i, 2) - .6) * 90, s: 2 + (hash1(i, 3) * 5 | 0), c: i === 0 ? 0xc8e020 : i % 3 ? 0xd2d9dc : 0xff8c2e, t: 0 }); } }
   } else {
@@ -30,9 +30,23 @@ export function stepPro(G) {
     }
   }
 }
+/** 하늘 고리: 이때까지는 온전하다. 못이 박히고 행성이 서면서 끊어진다. 끊어지는 자리는 열두 해 뒤의 하늘과 같다 */
+function drawArc(G, r) {
+  const A = G.S.arc, q = G.q; if (!A) return; const f = r.fx, c = G.cam, [cx, cy, rx, ry] = A, a0 = Math.PI * 1.08, da = Math.PI * .86, T = K.R.DUSK, tn = [T[11], T[8], T[5], T[3]], cut = [0, .2, .55, .8, 1], ox = c.x * .95, oy = c.y * .95, t3 = q.ph === 3 ? q.t3 : 0, sh = q.ph === 2 && q.hold ? (1 - q.k) * 1.6 : t3 ? Math.max(0, 1.4 - t3 * .5) : 0;
+  f.style({ blend: 'alpha', lit: false, gain: 1, z: .96 });
+  for (let i = 0; i < 34; i++) {
+    const gone = hash1(i, 8) < .26, u = gone ? Math.max(0, t3 - .5 - 1.1 * hash1(i, 3)) : 0, brk = u > 0, cutAt = .3 + .4 * hash1(i, 4), jy = sh ? Math.round(sh * sin(G.t * 40 + i * 2.1)) : 0;
+    for (let k = 0; k < 4; k++) {
+      let f0 = k / 4, f1 = (k + 1) / 4, dx = 0, dy = jy, th = 1; if (brk) { const loose = (k + .5) / 4 > cutAt; if (loose) { const s = Math.min(u, 9); dx = s * (6 * (hash1(i, 5) - .3) + (k - 2) * 1.2); dy += s * s * .5 + s * (2 + k * 1.4); th = .8; } else th = .55; }
+      const P = (fr, w) => { const t = (i + fr) / 34, a = a0 + da * t, h = 12 * (.35 + .65 * sin(t * Math.PI)) * th; return [cx + cos(a) * (rx + (w - .5) * h) + ox + dx, cy + sin(a) * (ry + (w - .5) * h) + oy + dy]; }, p0 = P(f0, .5); if (p0[0] < c.x - 40 || p0[0] > c.x + G.W + 40) continue;
+      for (let j = 0; j < 4; j++) f.quad(...P(f0, cut[j]), ...P(f1, cut[j]), ...P(f1, cut[j + 1]), ...P(f0, cut[j + 1]), tn[j]);
+    }
+    if (gone && t3 && u > 0 && u < .12 && !q['r' + i]) { q['r' + i] = 1; G.snd.fx('wall', .28, .45 + .2 * hash1(i, 2)); G.shake(3); }
+  }
+}
 /** 배, 떨어지는 빛, 박힌 못, 새, 굴뚝 연기 */
 export function drawPro(G, r) {
-  const q = G.q, f = r.fx, B = r.batch, t = q.clk; f.style({ blend: 'alpha', lit: false, gain: 1, z: .6 });
+  drawArc(G, r); const q = G.q, f = r.fx, B = r.batch, t = q.clk; f.style({ blend: 'alpha', lit: false, gain: 1, z: .6 });
   for (const b of q.birds) { const w = sin(t * 9 + b.x * .02) > 0 ? 2 : -1; f.line(b.x - 4, b.y - w, b.x, b.y, 1, 0x2a1628, .85); f.line(b.x, b.y, b.x + 4, b.y - w, 1, 0x2a1628, .85); }
   for (const [x, y] of [[250, 268], [820, 268], [1100, 234], [1500, 268], [2100, 268], [2700, 268]]) for (let i = 0; i < 12; i++) { const k = (i / 12 + t * .11) % 1; f.circle(x - 46 * k * k - 6 * sin(k * 7 + x), y - 74 * k, 2 + 6 * k, 0xd99570, .32 * (1 - k)); }
   if (!q.ph) { const x = Math.round(q.sx), y = Math.round(q.sy), bad = q.warn && G.n % 10 < 5; f.style({ blend: 'add', lit: false, gain: 1, z: .55 }); f.band(x + 22, y, x + 120, y - 3, 3, 0, 0xffe0b0, .5); B.style(G.rs); B.quad(x - 24, y + 2, x - 8, y - 6, x + 22, y - 5, x + 24, y + 5, 0xd2d9dc); B.quad(x - 24, y + 2, x + 24, y + 1, x + 24, y + 6, x - 10, y + 7, 0x98a2ac); B.quad(x + 12, y - 5, x + 24, y - 14, x + 27, y - 13, x + 23, y - 3, 0xfafcfa); B.quad(x + 6, y + 5, x + 22, y + 4, x + 27, y + 11, x + 18, y + 9, 0x59606e); B.rect(x - 14, y - 3, 8, 4, 0x8fd3f7); B.rect(x - 13, y - 3, 3, 1, 0xf2fcff); B.rect(x + 2, y - 2, 2, 2, bad ? 0xff4a2a : 0xc8e020); f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); f.glow(x - 10, y - 1, 13, bad ? 0xff5a2a : 0x8fd3f7, .5, 2); r.addLight({ x: x - 10, y, radius: 70, color: [.35, .72, 1], intensity: .6, soft: true }); return; }
