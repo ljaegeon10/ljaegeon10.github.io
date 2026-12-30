@@ -56,7 +56,7 @@ export const PLACES = {
     env: (s) => base(s, { sky: { top: lin(0x3f1a44), bottom: lin(0xf9b765) }, ambient: { near: [0.24, 0.16, 0.23], far: [0.3, 0.2, 0.26] }, sun: { dir: [0.86, 0.42], color: K.SUN, intensity: 1.6, face: 0.42, wrap: 0.75, cast: { floor: 0.36, floorFar: 0.5, dist: 60, casterDist: 26 } }, gi: { sky: [0.12, 0.08, 0.1], skyBelow: 0.1 }, rim: { plane: true, width: 2, color: [1, 0.7, 0.4], gain: 1.3 }, litClamp: 0.95 }),
     ramps: [R.DUSK, R.CLAY, R.CITY],
     sky(L) { const h = L.h, x = Math.round(L.w * 0.22), y = Math.round(h * 0.6); K.sky(L, 'dusk', { horizon: h * 0.76, sun: [x, y, 0, 320], glow: 4, stars: 16, starsTo: h * 0.42, seed: 5 }); K.ring(L, L.w * 0.6, 440, L.w * 0.9, 412, Math.PI * 1.08, Math.PI * 1.94, { width: 12, tones: [R.DUSK[3], R.DUSK[5], R.DUSK[8], R.DUSK[11]], segs: 34, gaps: 0.26, seed: 8 }); K.sun(L, x, y, 38, [R.DUSK[10], R.DUSK[11], R.DUSK[12], R.DUSK[13], 0xfff3cc]); K.clouds(L, [0, h * 0.32, L.w, 70], [R.DUSK[11], R.DUSK[8], R.DUSK[6], R.DUSK[4]], { cell: [170, 12], cover: 0.36, sun: [0.9, -0.5], seed: 11 }); K.clouds(L, [0, h * 0.56, L.w, 38], [R.DUSK[13], R.DUSK[11], R.DUSK[9], R.DUSK[7]], { cell: [120, 7], cover: 0.4, sun: [0.9, -0.5], seed: 3 }); },
-    nail(L) { const x = Math.round(L.w * 0.72); Wd.spike(L, x, 44, L.h, 42, { z: 0.9, body: 4, light: { receive: 0.4 } }); Wd.town(L, { x0: -10, x1: L.w, y: L.h - 60, seed: 41, s: 0.5, w: [16, 40], h: (q) => 24 + 26 * Math.exp(-(((q - x) / 90) ** 2)) + 12 * Math.sin(q * 0.02), z: 0.895, detail: 0.4, ramp: R.CITY, body: 5, tank: 0.1 }); },
+    nail(L, S) { const x = Math.round(L.w * 0.72); if (!S.pro) Wd.spike(L, x, 44, L.h, 42, { z: 0.9, body: 4, light: { receive: 0.4 } }); Wd.town(L, { x0: -10, x1: L.w, y: L.h - 60, seed: 41, s: 0.5, w: [16, 40], h: (q) => 24 + 26 * Math.exp(-(((q - x) / 90) ** 2)) + 12 * Math.sin(q * 0.02), z: 0.895, detail: 0.4, ramp: R.CITY, body: 5, tank: 0.1 }); },
     far(L) { Wd.town(L, { x0: -14, x1: L.w, y: L.h - 26, seed: 22, s: 0.75, w: [24, 58], h: (q) => 60 + 22 * Math.sin(q * 0.011) + 12 * Math.sin(q * 0.043), z: 0.82, detail: 0.7, ramp: R.CITY, body: 4 }); },
     mid(L) { Wd.town(L, { x0: -20, x1: L.w, y: L.h + 6, seed: 63, s: 1.1, w: [38, 74], h: (q) => 56 + 34 * Math.sin(q * 0.008 + 1) + 14 * Math.sin(q * 0.031), z: 0.72, ramp: R.CLAY, body: 5 }); },
   },
@@ -119,7 +119,7 @@ function cylr(x, y, w, h) { return K.formRound({ of: 'cylinder', box: [x, y, w, 
 /** 한 단계를 구워서 돌려준다. S: { place, W, H, solids: [[x0, x1, 윗면, 종류, 아랫면]] } */
 export function bakePlace(S, view) {
   WH = S.H; const id = S.place, D = PLACES[id], stack = K.layerStack({ planes: PLANES, near: 0, sky: true, haze: D.haze });
-  const stages = ['sky', 'nail', 'far', 'mid'].map((n) => ({ name: n, paint(c) { const L = c.layers[n]; D[n](L); if (n === 'mid') K.bakeOcclusion(L); } }));
+  const stages = ['sky', 'nail', 'far', 'mid'].map((n) => ({ name: n, paint(c) { const L = c.layers[n]; D[n](L, S); if (n === 'mid') K.bakeOcclusion(L); } }));
   stages.push({ name: 'surface', paint(c) { const L = c.layers.surface; S.solids.forEach((s, i) => ground[id](L, s, i)); K.bakeOcclusion(L); } });
   return { D, S, stack, env: D.env(stack), layers: K.bakeScene({ layers: stack.layers, stages, view, size: [S.W, S.H], seed: 7 }) };
 }

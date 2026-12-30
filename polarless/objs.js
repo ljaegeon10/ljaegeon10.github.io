@@ -39,6 +39,7 @@ export function snapTo(G, x, y, fx, fy, reach) { let b = null, bd = 1e9; for (co
 export function drawObjs(G, r, st) {
   const f = r.fx, B = r.batch, t = G.t, c = G.cam, vis = (x, m = 60) => x > c.x - m && x < c.x + G.W + m, ir = R.IRON, warm = G.id === 'night' ? 0xb8a8d8 : 0xffd676;
   for (const q of G.objs) {
+    if (q.lump) continue;
     if (q.k === 'W') { // 축톱니: 도는 톱니와 이어진 문까지의 불빛
       if (!vis(q.x)) continue; B.style(st.back); const r0 = 21, a = q.a; for (let i = 0; i < 12; i++) { const b = a + i * TAU / 12, x = q.x + Math.cos(b) * (r0 + 1), y = q.y + Math.sin(b) * (r0 + 1); B.rect(Math.round(x - 2.5), Math.round(y - 2.5), 5, 5, ir[2]); } B.circle(q.x, q.y, r0, ir[2]); B.circle(q.x, q.y, r0 - 4, ir[4]); B.circle(q.x, q.y, r0 - 6, ir[1]); for (let i = 0; i < 5; i++) { const b = a + i * TAU / 5; B.line(q.x, q.y, q.x + Math.cos(b) * 17, q.y + Math.sin(b) * 17, 3, ir[3]); } B.circle(q.x, q.y, 6, ir[5]); B.circle(q.x, q.y, 3, ir[0]);
       f.style({ blend: 'add', lit: false, gain: 1, z: .42 }); const N = 20; for (let i = 0; i < N; i++) { const b = -Math.PI / 2 + i * TAU / N, on = i / N < q.v; f.rect(Math.round(q.x + Math.cos(b) * 28 - 1), Math.round(q.y + Math.sin(b) * 28 - 1), 2, 2, on ? 0xffb464 : 0x5c4438, on ? 1 : .7); } if (q.v > 0) r.addLight({ x: q.x, y: q.y, radius: 70, color: [1, .6, .3], intensity: .5 * q.v, soft: true }); if (!q.use) { const k = (t * .8) % 1; f.ring(q.x, q.y, 10 + 22 * k, 1, 0xffe0a0, .8 * (1 - k)); }

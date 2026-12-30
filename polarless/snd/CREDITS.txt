@@ -1,9 +1,12 @@
 폴라리스 소리 출처
-모두 OpenGameArt.org에서 받았고, 라이선스는 각 페이지에 CC0(퍼블릭 도메인)로 적혀 있다. 이름은 페이지에 올린 사람이다.
+주제곡 (이 게임을 위해 새로 썼다)
+m_title 별못 / m_bike 두 바퀴 / m_self 마흔둘 / m_last 놓기 / m_dawn 새벽
+다섯 곡 모두 하나의 자장가를 쓴다. 악보와 악기는 코드(score.py)로 적어 그 자리에서 합성했다. 녹음이나 남의 소리는 들어 있지 않다.
+
+아래는 모두 OpenGameArt.org에서 받았고, 라이선스는 각 페이지에 CC0(퍼블릭 도메인)로 적혀 있다. 이름은 페이지에 올린 사람이다.
 게임에 맞게 길이와 음량을 고치고 AAC로 바꾸었다.
 
 배경음
-m_title  Solo Piano 4 / Tozan / https://opengameart.org/content/solo-piano-4
 m_day    Un désert / Loyalty Freak Music / https://opengameart.org/content/un-d%C3%A9sert
 m_glass  Desert Settlement / vitalezzz / https://opengameart.org/content/desert-settlement
 m_dusk   synthwave (synth_5) / G_P / https://opengameart.org/content/synthwave-1
@@ -13,8 +16,6 @@ m_nail   JRPG Pack 5 Action (Army Approaching) / SubspaceAudio, Juhani Junkala /
 m_boss   Hard Boss Battle 1 / MintoDog / https://opengameart.org/content/hard-boss-battle-1
 m_chase  Chase! / Wolfgang_ / https://opengameart.org/content/chase
 m_noon   At the end of hope / Emma_MA / https://opengameart.org/content/at-the-end-of-hope
-m_bike   Regret - Short Emotional Piano / Wolfgang_ / https://opengameart.org/content/regret-short-emotional-piano
-m_last, m_dawn  Emotional Piano / Centurion_of_war / https://opengameart.org/content/emotional-piano-0
 
 효과음 (s_*)
 Sci-Fi Sounds, 50 RPG sound effects / Kenney / https://opengameart.org/content/sci-fi-sounds , https://opengameart.org/content/50-rpg-sound-effects

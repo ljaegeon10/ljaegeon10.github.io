@@ -180,3 +180,42 @@ export function noon(P, q) {
   P.seam = K[0]; { const J = joint(1.4, sh + 2.6, hn[0], hn[1], 8, 9, 1), dx = J[2] - J[0], dy = J[3] - J[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l; P.cap(1.4, sh + 2.6, J[0], J[1], 1.7, 1.6, K[2]); P.cap(1.2, sh + 1.6, 1.2, sh + 1.6, 3.2, 3.2, W[3]); P.cap(J[0], J[1], J[2], J[3], 3.4, 2.5, W[2]); P.seam = -1; P.line(J[0], J[1] - 2, J[2], J[3] - 1.6, W[3], true); dot(J[0] + ux * 3, J[1] + uy * 3, 1, y[1]); for (const s of [-1.4, 1.4]) P.cap(J[2] + ux * 2 - uy * s, J[3] + uy * 2 + ux * s, J[2] + ux * 5 - uy * s * 0.6, J[3] + uy * 5 + ux * s * 0.6, 0.8, 0.6, K[2]); dot(J[2] + ux * 2, J[3] + uy * 2, 1); P.hand = [(J[2] + ux * 5) * (q.face || 1), J[3] + uy * 5 + hv]; }
   P.seam = K[0]; P.map(NHEAD, NP, 0.6, sh - 6, dead ? '' : 'yY'); P.seam = -1; return P;
 }
+
+/* ---------- 장마다 다른 큰 그림자 */
+const HC = [0xff7a2a, 0xffd070, 0xfff2c0];
+const ember = (P, x, y, t, k = 1) => { P.e = 1; const p = sin(t * 3) * 1.4; P.poly([x, y - 10 * k - p, x + 6 * k, y, x, y + 12 * k + p, x - 6 * k, y], HC[0]); P.poly([x, y - 6 * k, x + 3.4 * k, y, x, y + 7 * k, x - 3.4 * k, y], HC[1]); P.ell(x, y, 1.6, 2.6, HC[2]); P.e = 0; P.heart = [P.X(x, y) - P.ox, P.Y(x, y) - P.oy]; };
+/** 하유진. 한 팔로 가슴을 감싸고, 다른 팔은 아직 던지는 중. q: { t, wind(0 뒤로 젖힘..1 앞으로), open(0 감쌈..1 드러남), stun, load(손에 든 덩어리) } */
+export function thrower(P, q) {
+  const t = q.t || 0, w = q.wind ?? 0, op = q.open ?? 0, st = q.stun || 0, dy = round(sin(t * 1.4) * 1.5) + round(st * 9); P.frame(q.face || 1, -0.05 + w * 0.2 + st * 0.22, 0, -20, 0, dy);
+  // 불붙은 이불: 등 뒤로 길게 흐른다
+  { let x = -6, y = -92; const U = [[x, y]], D = [[x + 2, y + 20]]; for (let i = 1; i <= 7; i++) { const d = 2.7 + 0.16 * i + sin(t * 3 - i * 0.8) * 0.16; x += cos(d) * 11; y += sin(d) * 11 + 3; U.push([x, y]); D.push([x + 3, y + 22 - i * 1.6 + sin(t * 4 + i) * 2]); } for (let i = 0; i < 7; i++) { P.poly([...U[i], ...U[i + 1], ...D[i + 1], ...D[i]], [0x3a1420, 0x4c1a22, 0x5e2224][i % 3]); if (i > 1) { P.e = 1; P.line(D[i][0], D[i][1], D[i + 1][0], D[i + 1][1], i & 1 ? HC[0] : HC[1]); P.e = 0; } } }
+  // 치마처럼 흩어지는 아래
+  for (let i = 0; i < 8; i++) { const x = -20 + i * 6, h = 30 + 6 * sin(i * 2.1); P.poly([x + 4, -40, x + 14, -40, x + 16 + sin(t * 2 + i) * 4, 0, x + 4 + sin(t * 2.4 + i * 1.3) * 5, -2 - (i % 3) * 3, x - 4, -h * 0.4], BK[i & 1]); }
+  P.seam = BK[3]; P.poly([-9, -96, 2, -100, 11, -95, 10, -76, 13, -56, 20, -34, 4, -30, -14, -33, -10, -56, -12, -78], BK[1]); P.seam = -1; P.poly([4, -96, 9, -93, 8, -74, 10, -56, 3, -54], BK[2]);
+  // 목도리와 묶은 머리
+  { let x = -3, y = -101; for (let i = 0; i < 6; i++) { const d = 2.9 + sin(t * 4 - i * 0.9) * 0.3, nx = x + cos(d) * 6, ny = y + sin(d) * 6; P.cap(x, y, nx, ny, 3 - i * 0.4, 2.6 - i * 0.4, BK[2]); x = nx; y = ny; } }
+  P.seam = BK[3]; P.ell(4, -110, 8, 9.4, BK[1]); P.ell(-5, -114, 5.4, 5, BK[1]); P.seam = -1; P.poly([6, -116, 11, -113, 12, -107, 8, -102, 4, -104], BK[0]); P.e = 1; if (st < 0.5) P.line(7, -110, 11, -109, HC[1]); else P.line(7, -108, 10, -107, HC[0]); P.e = 0;
+  ember(P, 1, -80, t, 1 + 0.35 * op);
+  // 감싼 팔
+  { const hx = 6 - op * 24, hy = -78 + op * 34, J = joint(-6, -92, hx, hy, 21, 21, 1); P.seam = BK[3]; P.cap(-6, -92, J[0], J[1], 4.2, 3.2, BK[2]); P.cap(J[0], J[1], J[2], J[3], 3.2, 2.2, BK[2]); for (let g = -2; g < 3; g++) P.cap(J[2], J[3], J[2] + 8 * cos(g * 0.35 + op * 1.4), J[3] + 8 * sin(g * 0.35 + op * 1.4), 1.4, 0.7, BK[2]); P.seam = -1; }
+  // 던지는 팔: 몸보다 크다
+  { const a = -2.5 + w * 2.6 + st * 1.2, L = 74, sx = 6, sy = -94, hx = sx + cos(a) * L, hy = sy + sin(a) * L * 0.86, J = joint(sx, sy, hx, hy, 40, 40, w < 0.5 ? -1 : 1); P.seam = BK[3]; P.cap(sx, sy, J[0], J[1], 7.4, 6, BK[1]); P.cap(J[0], J[1], J[2], J[3], 6.4, 4.4, BK[2]); P.cap(J[2], J[3], J[2], J[3], 6, 6, BK[2]); P.seam = -1; P.line(sx, sy - 4, J[0], J[1] - 4, BK[3], true); for (let g = -2; g < 3; g++) P.cap(J[2], J[3], J[2] + cos(a + g * 0.42) * 14, J[3] + sin(a + g * 0.42) * 14, 2.2, 0.9, BK[g & 1 ? 1 : 2]); P.throwAt = [P.X(J[2] + cos(a) * 14, J[3] + sin(a) * 14) - P.ox, P.Y(J[2] + cos(a) * 14, J[3] + sin(a) * 14) - P.oy]; }
+  return P;
+}
+/** 서기범. 시계판을 방패처럼 붙들고 버틴다. q: { t, open(0 막음..1 옆으로 밀림), spin, stun } */
+export function keeper(P, q) {
+  const t = q.t || 0, op = q.open ?? 0, sp = q.spin || 0, dy = round(sin(t * 1.1)); P.frame(q.face || 1, 0, 0, 0, 0, dy);
+  // 버티고 선 두 다리, 아래로 흩어지는 옷
+  P.poly([-10, -46, 4, -46, -8, -22, -24, 0, -38, 0, -26, -24], BK[0]); P.poly([-4, -46, 14, -46, 22, -24, 30, 0, 44, 0, 44, -4, 36, -5, 32, -28, 18, -48], BK[1]); P.poly([-38, -4, -20, -4, -18, 0, -42, 0], BK[1]);
+  for (let i = 0; i < 6; i++) { const y0 = -84 + i * 10, w = 16 + ((i * 7) % 5) * 4 + sin(t * 2.2 + i * 1.7) * 3; P.poly([-6, y0 - 6, -14 - w, y0 + 6 + sin(t * 2 + i) * 3, -6, y0 + 8], BK[i & 1]); }
+  P.seam = BK[3]; P.poly([-24, -88, -12, -98, 14, -96, 26, -84, 20, -60, 16, -42, -14, -40, -20, -60], BK[1]); P.seam = -1; P.poly([8, -94, 20, -90, 24, -82, 17, -58, 8, -56], BK[2]);
+  for (let i = 0; i < 4; i++) P.line(-14 + i * 3, -90 + i * 12, 10, -86 + i * 12, BK[0], true);
+  // 납작한 모자, 숙인 고개
+  P.seam = BK[3]; P.ell(9, -104, 9, 9, BK[1]); P.poly([-2, -108, 1, -115, 14, -116, 20, -109, 28, -107, 27, -105, -1, -105], BK[2]); P.seam = -1; P.e = 1; P.line(12, -102, 18, -101, op > 0.5 ? HC[0] : HC[1]); P.e = 0;
+  ember(P, 2, -72, t, 1.05 + 0.3 * op);
+  // 시계판: 열리면 어깨 위로 밀려 올라간다
+  const cx = 20 - op * 44, cy = -66 - op * 34, r = 31; P.seam = BK[0]; for (let i = 0; i < 12; i++) { const b = sp + i * TAU / 12; P.cap(cx + cos(b) * r, cy + sin(b) * r, cx + cos(b) * (r + 4), cy + sin(b) * (r + 4), 3, 2, 0x3a2a34); } P.ell(cx, cy, r, r, 0x2c2028); P.seam = -1; P.ell(cx, cy, r, r, 0x5c4438, true, r - 3); P.ell(cx, cy, r - 5, r - 5, 0x7a5a44, true, r - 6.4); for (let i = 0; i < 12; i++) { const b = i * TAU / 12; P.cap(cx + cos(b) * (r - 9), cy + sin(b) * (r - 9), cx + cos(b) * (r - 11.5), cy + sin(b) * (r - 11.5), i % 3 ? 0.8 : 1.6, i % 3 ? 0.8 : 1.6, 0xd2a878); } P.cap(cx, cy, cx, cy - 17, 1.4, 0.8, 0xe8c496); P.cap(cx, cy, cx, cy - 12, 1.8, 1.2, 0xe8c496); P.cap(cx, cy, cx, cy, 2.4, 2.4, 0xffd676);
+  // 붙든 두 손
+  const arm = (sx, sy, hx, hy, c, s) => { const J = joint(sx, sy, hx, hy, 26, 26, s); P.seam = BK[3]; P.cap(sx, sy, J[0], J[1], 6, 4.6, c); P.cap(J[0], J[1], J[2], J[3], 4.6, 3.2, c); P.seam = -1; for (let g = 0; g < 4; g++) P.cap(J[2], J[3], J[2] + 5 - g * 0.6, J[3] - 4 + g * 3, 1.6, 1.1, c); }; arm(-14, -88, cx - r + 4, cy - 12, BK[2], -1); arm(16, -86, cx - r + 10, cy + 20, BK[2], 1);
+  return P;
+}

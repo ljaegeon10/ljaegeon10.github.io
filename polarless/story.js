@@ -1,0 +1,42 @@
+// 첫 장면: 열두 해 전 저녁. 직접 달리고, 직접 못을 박고, 놓을 수 없게 된다
+import * as K from './art/kit.js';
+const { clamp, hash1 } = K, TAU = Math.PI * 2, DT = 1 / 60, { sin, cos } = Math;
+const HOLD = 4.4, EDGE = 2560;
+const ROOF = () => ({ i: -1, ch: 2, name: '', pro: 1, place: 'dusk', W: 3020, H: 360, base: 290, start: 90, foes: [], objs: [], solids: [[-60, 560, 290, 0], [630, 1010, 290, 0], [1010, 1190, 256, 0], [1270, 1700, 290, 0], [1780, 3080, 290, 0]] });
+export async function startPro(G) {
+  if (G.busy) return; G.busy = 1; G.sc = 'wait'; G.fadeTo('#0b0712', 1, 0.6); await new Promise((f) => setTimeout(f, 700)); G.bake(ROOF()); G.old = 1; G.lock = [0, EDGE + 400]; G.resetP(90, 290); G.safe = [90, 290]; G.cam.x = 0; G.cam.y = G.gy(); G.snd.scene('dusk'); G.snd.music('title');
+  G.q = { t: 0, clk: 0, k: 1, ph: 0, hold: 0, sx: 250, sy: 62, fx: 0, fy: 0, birds: Array.from({ length: 17 }, (_, i) => ({ x: 260 + 150 * i + 60 * hash1(i, 2), y: 70 + 80 * hash1(i, 3), s: 16 + 12 * hash1(i, 4) })), bits: [], tr: [] }; G.busy = 0; G.sc = 'pro'; G.host.classList.add('on', 'pro'); G.corner.firstChild.textContent = '건너뛰기'; G.fadeTo('#0b0712', 0, 1.4); G.say('열두 해 전, 저녁', 0, 3.2, 1); G.hint(G.touch ? '아래 단추로 달리고 뛴다' : 'A · D 로 달리고, 스페이스로 뛴다'); G.cv.focus({ preventScroll: true });
+}
+export function endPro(G) { if (G.sc !== 'pro') return; G.sc = 'wait'; G.hint(''); G.say(''); G.corner.firstChild.textContent = '메뉴'; G.host.classList.remove('still', 'pro'); G.snd.line(0, 0); G.fadeTo('#0b0712', 1, 1.2); setTimeout(() => { G.old = 0; G.q = null; G.sc = 'card'; G.fadeTo('#0b0712', 0, 0.3); G.go(0, { card: 1, pro: 1 }); }, 1300); }
+export function stepPro(G) {
+  const q = G.q, p = G.p, once = (k, c, f) => { if (c && !q[k]) { q[k] = 1; f(); } }, down = G.mouse.down || G.key.pin; q.t += DT; q.clk += DT * q.k;
+  if (q.ph >= 2 && p.x > EDGE - 40) { G.key.l = G.key.r = 0; G.key.j = 0; } if (q.ph < 3 || !p.on) { G.solids = G.S.solids; G.stepP(); } else p.vx = 0; p.n = 2; if (p.y > 420) { const [x, y] = G.safe; G.resetP(x, y); G.old = 1; }
+  if (q.wave > 0) q.wave -= DT; for (const b of q.birds) { b.x -= b.s * DT * q.k; if (b.x < -20) b.x += 2900; }
+  if (!q.ph) { // 배가 도시 위를 지난다
+    q.sx += ((p.x + 150 + 60 * sin(q.t * .4)) - q.sx) * 0.012; q.sy = 74 + 4 * sin(q.t * 1.1);
+    once('a1', p.x > 230, () => { G.hint(''); G.say('“아빠, 보여? 나 지금 우리 집 위야!”', 1, 4); G.snd.fx('radio', .2, 1.2, .5); }); once('a2', p.x > 660, () => { G.say('“손 흔들어 줘. 왼손!”', 1, 3.4); q.wave = 2.6; }); once('a3', p.x > 1120, () => { G.say('“그 노래 불러 줘. 끝까지는 말고.”', 1, 4.4); G.snd.lull(0, .4, .2); }); once('a5', p.x > 1520, () => G.say('“내일이면 도착해. 배가 그랬어.”', 1, 3.4)); once('a4', p.x > 1800, () => { G.say('“어… 아빠, 배가 이상해.”', 1, 2.6); q.warn = 0.01; });
+    if (q.warn) { q.warn += DT; if (q.warn > 1.7) { q.ph = 1; q.fx = q.sx; q.fy = q.sy; q.t1 = 0; G.shake(14); G.stopF(10); G.flash = 0; G.snd.fx('boom', 1); G.snd.fx('wall', 1, .7); G.snd.fx('hurt', .6); G.ring(q.sx, q.sy, 0xffffff, 120); for (let i = 0; i < 26; i++) q.bits.push({ x: q.sx, y: q.sy, vx: (hash1(i, 1) - .4) * 170, vy: (hash1(i, 2) - .6) * 90, s: 2 + (hash1(i, 3) * 5 | 0), c: i === 0 ? 0xc8e020 : i % 3 ? 0xd2d9dc : 0xff8c2e, t: 0 }); } }
+  } else {
+    for (const b of q.bits) { b.t += DT * q.k; b.x += b.vx * DT * q.k; b.y += b.vy * DT * q.k; b.vy += 42 * DT * q.k; }
+    if (q.ph === 1) { q.t1 += DT; const tx = EDGE + 74, k = clamp(q.t1 / 7, 0, 1); q.fx += (Math.max(tx, p.x + 40) - q.fx) * 0.016; q.fy += ((86 + 62 * k) - q.fy) * 0.03; once('b1', q.t1 > .5, () => G.say('“아빠!”', 1, 2.4)); once('b2', q.t1 > 1.2, () => G.hint('달린다')); if (q.t1 > .4 && G.n % 40 === 0) G.shake(2); if (p.x > EDGE - 50) { q.ph = 2; G.hint('떨어지는 빛을 누르고 있는다'); } }
+    else if (q.ph === 2) {
+      if (!q.hold) { q.fy += 5 * DT; q.fx += ((EDGE + 74) - q.fx) * .03; }
+      if (down) { if (!q.hold) { G.snd.pin(); G.snd.fx('slam', 1, .7); G.shake(10); G.stopF(8); G.ring(q.fx, q.fy, 0xd8f4ff, 150); G.ring(q.fx, q.fy, 0xffd676, 60); p.f = 1; G.hint('놓치지 않는다'); } q.hold += DT; if (G.n % 9 === 0) G.shake(3 * q.k + 1); G.snd.line(260 * q.k + 40, .6 * q.k + .1); if (G.n % 48 === 0) G.snd.beat(); } else if (q.hold > 0) { q.hold = Math.max(0.05, q.hold - DT * 1.4); G.snd.line(60, .2); G.hint('다시, 누르고 있는다'); }
+      const k = clamp(q.hold / HOLD, 0, 1); q.k = q.hold ? 1 - k * k * (3 - 2 * k) : 1; if (q.hold) { G.snd.halt(q.k); q.fy += 14 * q.k * DT; } once('c1', q.hold > 1.5, () => G.say('“아…”', 1, 9)); if (q.hold > HOLD) { q.ph = 3; q.k = 0; q.t3 = 0; q.rel = down ? 0 : 1; G.snd.halt(0); G.snd.line(0, 0); G.host.classList.add('still'); G.hint(''); G.say('배가 멎었다. 바람도 멎었다.\n그리고 행성이, 천천히 서기 시작했다.', 0, 4.4, 1); }
+    } else {
+      q.t3 += DT; if (q.t3 > 3.8 && !q.open) G.hint(down ? '이제 손을 뗀다' : ''); if (q.t3 > 3.8 && !down && !q.open) { q.open = 0.01; G.hint(''); G.shake(2); G.snd.beat(); G.say('손이 펴지지 않는다.', 0, 5, 1); } if (!q.open && q.t3 > 11) { q.open = 0.01; G.hint(''); G.say('손이 펴지지 않는다.', 0, 5, 1); } if (q.open) { q.open += DT; if (q.open > 1.4 && !q.o2) { q.o2 = 1; G.snd.beat(); } if (q.open > 3.6) endPro(G); }
+    }
+  }
+}
+/** 배, 떨어지는 빛, 박힌 못, 새, 굴뚝 연기 */
+export function drawPro(G, r) {
+  const q = G.q, f = r.fx, B = r.batch, t = q.clk; f.style({ blend: 'alpha', lit: false, gain: 1, z: .6 });
+  for (const b of q.birds) { const w = sin(t * 9 + b.x * .02) > 0 ? 2 : -1; f.line(b.x - 4, b.y - w, b.x, b.y, 1, 0x2a1628, .85); f.line(b.x, b.y, b.x + 4, b.y - w, 1, 0x2a1628, .85); }
+  for (const [x, y] of [[250, 268], [820, 268], [1100, 234], [1500, 268], [2100, 268], [2700, 268]]) for (let i = 0; i < 12; i++) { const k = (i / 12 + t * .11) % 1; f.circle(x - 46 * k * k - 6 * sin(k * 7 + x), y - 74 * k, 2 + 6 * k, 0xd99570, .32 * (1 - k)); }
+  if (!q.ph) { const x = Math.round(q.sx), y = Math.round(q.sy), bad = q.warn && G.n % 10 < 5; f.style({ blend: 'add', lit: false, gain: 1, z: .55 }); f.band(x + 22, y, x + 120, y - 3, 3, 0, 0xffe0b0, .5); B.style(G.rs); B.quad(x - 24, y + 2, x - 8, y - 6, x + 22, y - 5, x + 24, y + 5, 0xd2d9dc); B.quad(x - 24, y + 2, x + 24, y + 1, x + 24, y + 6, x - 10, y + 7, 0x98a2ac); B.quad(x + 12, y - 5, x + 24, y - 14, x + 27, y - 13, x + 23, y - 3, 0xfafcfa); B.quad(x + 6, y + 5, x + 22, y + 4, x + 27, y + 11, x + 18, y + 9, 0x59606e); B.rect(x - 14, y - 3, 8, 4, 0x8fd3f7); B.rect(x - 13, y - 3, 3, 1, 0xf2fcff); B.rect(x + 2, y - 2, 2, 2, bad ? 0xff4a2a : 0xc8e020); f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); f.glow(x - 10, y - 1, 13, bad ? 0xff5a2a : 0x8fd3f7, .5, 2); r.addLight({ x: x - 10, y, radius: 70, color: [.35, .72, 1], intensity: .6, soft: true }); return; }
+  f.style({ blend: 'add', lit: false, gain: 1, z: .5 }); for (const b of q.bits) { const a = clamp(1.6 - b.t * .3, 0, 1) * (b.y < 300 ? 1 : 0); f.rect(Math.round(b.x), Math.round(b.y), b.s, Math.max(1, b.s - 1), b.c, a); f.band(b.x, b.y, b.x - b.vx * .16, b.y - b.vy * .16, b.s * .8, 0, b.c === 0xc8e020 ? 0xc8e020 : 0xff7a2a, .45 * a); }
+  const x = q.fx, y = q.fy, h = q.hold; f.style({ blend: 'add', lit: false, gain: 1, z: .42 }); for (let i = 0; i < 14; i++) { const k = i / 14, w = 15 * (1 - k); f.band(x + 8 + i * 9, y - 5 - i * 8, x + 17 + i * 9, y - 13 - i * 8, w + 2 * sin(t * 30 + i), w * .85, i < 3 ? 0xffe0a0 : 0xff7a2a, .55 * (1 - k)); }
+  f.glow(x, y, 46, 0x2c74ac, .5, 3); f.circle(x, y, 14, 0x5fb0e0, .75); f.circle(x, y, 9, 0xb9e6fa, 1); f.circle(x, y, 5, 0xf2fcff, 1); f.ring(x, y, 18 + 1.5 * sin(t * 5), 2, 0xd8f4ff, .9); r.addLight({ x, y, radius: 170, color: [.35, .72, 1], intensity: 1, soft: true });
+  if (h > 0) { const p = G.p, hx = p.x + (G.hx || 12), hy = p.y + (G.hy || -36), k = clamp(h / .12, 0, 1), X = hx + (x - hx) * k, Y = hy + (y - hy) * k, ux = .34, uy = -.94, sl = q.ph === 2 && !G.mouse.down ? 8 : 0; B.style(G.rs); for (let i = 0; i < 12; i++) { const a = i / 12, b = (i + 1) / 12, s = (v) => sl * sin(v * Math.PI); B.line(hx + (X - hx) * a, hy + (Y - hy) * a + s(a), hx + (X - hx) * b, hy + (Y - hy) * b + s(b), 1.6, 0xd8f4ff); }
+    if (k >= 1) { const g = clamp((h - .1) * 5, 0, 1), L = 210 * g; for (const [w, c] of [[13, 0x24122e], [8, 0x88505c], [3, 0xf0bc8c]]) { const nx = -uy * w, ny = ux * w; B.quad(x - ux * 14, y - uy * 14, x + nx + ux * L, y + ny + uy * L, x - nx + ux * L, y - ny + uy * L, x - ux * 14, y - uy * 14, c); } f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); f.star(x, y, 18 + 5 * sin(G.t * 12) * q.k, 0xffe0a0, .9); for (let i = 1; i < 5; i++) f.ring(x, y, 40 * i + ((t * 40) % 40), 1, 0xffd676, .3 * (1 - i / 5)); } }
+}
