@@ -38,7 +38,7 @@ export function hero(P, q) {
   else if (m === 'throw') { fn = [10, -1]; ff = [-9, -1]; cr = 2; hn = [13, -33]; hf = [-8, -24]; na = null; a = q.a ?? 0.12; }
   else if (m === 'kneel') { fn = [7, -1]; ff = [-8, -1]; cr = 9; hn = [9, -21]; hf = [5, -22]; na = na ?? PI / 2; a = q.a ?? 0.25; }
   else { const br = sin(t * 1.6) > 0.3 ? 1 : 0; fn = [6, -1]; ff = [-5, -1]; hn = [8, -21 + br]; hf = [-6, -20 + br]; na = na ?? 0.62; dy = 0; P.br = br; }
-  if (q.hand) hn = q.hand; const br = m === 'idle' ? P.br : 0, up = cr + br;
+  if (q.hand) hn = q.hand; if (q.far) hf = q.far; const br = m === 'idle' ? P.br : 0, up = cr + br;
   P.frame(f, a, 0, -20, 0, dy);
   const S = (v) => { P.seam = v; }, dk = C.coat[0], sh = -33 + up, hip = -20 + cr, wx = -8, wy = -29 + up, rr = 14.5, sp = (q.spin || 0);
   // 별못에서 물레까지 가는 줄
@@ -56,7 +56,7 @@ export function hero(P, q) {
     for (let i = 0; i < n; i++) { const [a0, a1] = U[i], [b0, b1] = U[i + 1], [d0, d1] = D[i + 1], [c0, c1] = D[i], M = (p, r, v) => p + (r - p) * v, seg = (v0, v1, col) => P.poly([M(a0, c0, v0), M(a1, c1, v0), M(b0, d0, v0), M(b1, d1, v0), M(b0, d0, v1), M(b1, d1, v1), M(a0, c0, v1), M(a1, c1, v1)], col); if (i === n - 1) { P.poly([a0, a1, b0, b1, M(a0, c0, 0.36), M(a1, c1, 0.36)], C.coat[1]); P.poly([M(a0, c0, 0.45), M(a1, c1, 0.45), M(b0, d0, 0.6), M(b1, d1, 0.6), M(a0, c0, 0.78), M(a1, c1, 0.78)], C.line[1]); P.poly([M(a0, c0, 0.8), M(a1, c1, 0.8), M(b0, d0, 0.94), M(b1, d1, 0.94), c0, c1], C.line[0]); } else { seg(0, 0.46, C.coat[(i + (sin(t * 5 - i) > 0 ? 1 : 0)) & 1 ? 2 : 1]); seg(0.46, 0.72, i % 3 === 1 ? C.quilt[1] : C.line[1]); seg(0.72, 1, i % 3 === 2 ? C.quilt[0] : i % 3 === 0 ? C.line[2] : C.line[0]); } }
     P.line(U[0][0], U[0][1], U[2][0], U[2][1], C.coat[3], true); }
   // 4. 먼 팔: 붕대로 감아 쥔 주먹. 십이 년째 펴지 않았다
-  { const J = joint(-1, sh + 3, hf[0], hf[1], 8, 8, m === 'swing' ? -1 : 1); P.cap(-1, sh + 3, J[0], J[1], 2.4, 2.2, C.coat[1]); P.cap(J[0], J[1], J[2], J[3], 2.2, 2, C.band[0]); P.cap(J[2], J[3], J[2], J[3], 2.6, 2.6, C.band[1]); P.line(J[2] - 1, J[3] - 1, J[2] + 1, J[3] - 1, C.band[2], true); }
+  { const J = joint(-1, sh + 3, hf[0], hf[1], 8, 8, m === 'swing' ? -1 : 1); P.cap(-1, sh + 3, J[0], J[1], 2.4, 2.2, C.coat[1]); P.cap(J[0], J[1], J[2], J[3], 2.2, 2, q.bare ? C.coat[1] : C.band[0]); P.cap(J[2], J[3], J[2], J[3], q.bare ? 2.2 : 2.6, q.bare ? 2.2 : 2.6, q.bare ? C.skin[1] : C.band[1]); if (!q.bare) P.line(J[2] - 1, J[3] - 1, J[2] + 1, J[3] - 1, C.band[2], true); }
   // 5. 다리
   const leg = (h0, ft, s, b) => { const J = joint(h0, hip, ft[0], ft[1] - 2, 10, 10, -1); P.cap(h0, hip, J[0], J[1], 3, 2.4, C.leg[b]); P.cap(J[0], J[1], J[2], J[3], 2.5, 1.9, C.leg[b]); if (b) P.line(h0 + 1, hip + 2, J[0] + 1, J[1], C.leg[2], true); P.poly([J[2] - 2.4, J[3] - 4, J[2] + 2.2, J[3] - 4, J[2] + 2.4, J[3] - 0.5, J[2] + 5, J[3] + 1, J[2] + 5, J[3] + 3, J[2] - 2.6, J[3] + 3], C.iron[b ? 1 : 0]); if (b) { P.line(J[2] - 2, J[3] - 3, J[2] + 1, J[3] - 3, C.iron[3], true); P.line(J[2] + 2, J[3] + 1, J[2] + 4, J[3] + 1, C.iron[2], true); } };
   leg(-1.5, ff, -1, 0); leg(1.5, fn, 1, 1);
@@ -71,8 +71,10 @@ export function hero(P, q) {
   if (m === 'swing') near();
   S(dk); P.map(q.wheel === false ? HEAD0 : HEAD, q.wheel === false ? HP0 : q.blue ? HPB : HP, HX + 0.5, HY, 'eE'); S(-1);
   // 8. 가까운 팔과 별못
-  if (na !== null && na !== undefined) { const c = cos(na), s = sin(na), g = (u, v) => [hx + c * u - s * v, hy + s * u + c * v], L = q.L ?? 28; S(dk); P.poly([...g(-5, -1.4), ...g(L * 0.72, -1.2), ...g(L, 0), ...g(L * 0.72, 1.3), ...g(-5, 1.5)], C.iron[3]); S(-1); P.line(...g(-4, -0.6), ...g(L - 3, -0.4), C.iron[4], true); P.line(...g(-4, 1), ...g(L * 0.6, 1), C.iron[2], true); P.poly([...g(-7.4, -4), ...g(-5, -4), ...g(-5, 4), ...g(-7.4, 4)], C.iron[2]); P.line(...g(-6.6, -3.6), ...g(-6.6, 3.4), C.iron[4], true); P.cap(...g(4, 0), ...g(5.4, 0), 2, 2, C.line[1]); if (q.hot > 0.8) { P.e = 1; P.line(...g(L * 0.4, -0.4), ...g(L - 1, 0), em[2]); P.e = 0; } P.nail = [P.X(...g(-7, 0)), P.Y(...g(-7, 0)), P.X(...g(L, 0)), P.Y(...g(L, 0))]; }
+  if (typeof na === 'number') { const c = cos(na), s = sin(na), g = (u, v) => [hx + c * u - s * v, hy + s * u + c * v], L = q.L ?? 28; S(dk); P.poly([...g(-5, -1.4), ...g(L * 0.72, -1.2), ...g(L, 0), ...g(L * 0.72, 1.3), ...g(-5, 1.5)], C.iron[3]); S(-1); P.line(...g(-4, -0.6), ...g(L - 3, -0.4), C.iron[4], true); P.line(...g(-4, 1), ...g(L * 0.6, 1), C.iron[2], true); P.poly([...g(-7.4, -4), ...g(-5, -4), ...g(-5, 4), ...g(-7.4, 4)], C.iron[2]); P.line(...g(-6.6, -3.6), ...g(-6.6, 3.4), C.iron[4], true); P.cap(...g(4, 0), ...g(5.4, 0), 2, 2, C.line[1]); if (q.hot > 0.8) { P.e = 1; P.line(...g(L * 0.4, -0.4), ...g(L - 1, 0), em[2]); P.e = 0; } P.nail = [P.X(...g(-7, 0)), P.Y(...g(-7, 0)), P.X(...g(L, 0)), P.Y(...g(L, 0))]; }
   if (m !== 'swing') near();
+  // 9. 편 왼손: 풀린 붕대가 손목에서 날린다
+  if (q.open) { const J = joint(-1, sh + 3, hf[0], hf[1], 8, 8, 1), x = J[2], y = J[3]; S(dk); P.cap(-1 + 4, sh + 3, J[0], J[1], 2.4, 2.2, C.coat[1]); P.cap(J[0], J[1], x, y, 2.2, 1.9, q.bare ? C.coat[2] : C.band[0]); P.cap(x, y - 2, x, y - 2, 2.7, 2.7, C.skin[2]); S(-1); for (const [u, v] of [[-2.4, -6], [-0.4, -7], [1.6, -6.4]]) P.line(x + u, y - 3, x + u * 1.25, y + v, C.skin[2], true); P.line(x + 3, y - 2, x + 4.4, y - 3.4, C.skin[2], true); if (!q.bare) for (let i = 0; i < 7; i++) P.line(x - 1 - i, y + 2 + sin(t * 5 - i * .8) * 1.2 + i * .5, x - 2 - i, y + 2 + sin(t * 5 - i * .8 - .8) * 1.2 + i * .5, C.band[1], true); }
   P.hand = [P.X(hx, hy) - P.ox, P.Y(hx, hy) - P.oy]; P.hub = [P.X(wx, wy) - P.ox, P.Y(wx, wy) - P.oy]; return P;
 }
 

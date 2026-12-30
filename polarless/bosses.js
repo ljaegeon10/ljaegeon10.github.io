@@ -8,7 +8,7 @@ const has = (G, name) => Object.keys(G.save.tags).some((k) => TAGS[G.nameOf(k)]?
 const say = (G, t, sec = 3.4) => G.say(t, 2, sec);
 /** 가슴의 불씨를 벤다. 파란 몸이면 둘 */
 function wound(G, b, x, y, n) {
-  const p = G.p; b.hp -= n; b.hurt = 0.55; b.took = (b.took || 0) + 1; G.foe.querySelector('i').style.width = Math.max(0, b.hp / b.max * 100) + '%'; G.stopF(p.blue ? 13 : 9); G.shake(8); G.snd.hit(3, 0.07); G.shards(x, y, -sgn(p.vx) * 160, -60, 30); G.fx2.push({ k: 'cut', x, y, a: Math.atan2(p.vy, p.vx), c: p.blue ? 0x8fd3f7 : 0xffd676, t: 0, d: 0.26 }); bounce(G, x, 260); if (b.hp <= 0 && b.k !== 'own') { G.bossOut(); return 1; } return 0;
+  const p = G.p; b.hp -= n; b.hurt = 0.55; b.took = (b.took || 0) + 1; G.foe.querySelector('i').style.width = Math.max(0, b.hp / b.max * 100) + '%'; G.stopF(p.blue ? 13 : 9, 'stop'); G.shake(8); G.snd.hit(3, 0.07); G.shards(x, y, -sgn(p.vx) * 160, -60, 30); G.fx2.push({ k: 'cut', x, y, a: Math.atan2(p.vy, p.vx), c: p.blue ? 0x8fd3f7 : 0xffd676, t: 0, d: 0.26 }); bounce(G, x, 260); if (b.hp <= 0 && b.k !== 'own') { G.bossOut(); return 1; } return 0;
 }
 function bounce(G, x, v) { const p = G.p; if (p.pin) { p.pin = null; G.snd.line(0, 0); } G.mouse.down = 0; p.hook = null; p.n = 2; p.vx = (p.x < x ? -1 : 1) * v; p.vy = -230; p.fly = 0.2; p.blue = 0; p.zip = 0; p.inv = Math.max(p.inv, 0.7); }
 function clank(G, x, y) { const p = G.p; G.stopF(4); G.shake(4); G.snd.tone(1500, .25, .3, 'square', 0, 700); G.snd.fx('clang', .35, 1.3); G.ring(x + (p.x < x ? -12 : 12), y, 0xffd676, 20); bounce(G, x, 220); }

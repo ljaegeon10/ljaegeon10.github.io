@@ -10,15 +10,21 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@800&family=IBM+Plex+Sans+KR:wght@400;500&display=swap">
-<style>html, body { margin: 0; height: 100%; background: #0b0712; overflow: hidden; overscroll-behavior: none; } #g { position: fixed; inset: 0; } noscript, .no { position: fixed; inset: 0; display: grid; place-items: center; color: #fff3e2; font: 18px/1.6 system-ui, sans-serif; padding: 24px; text-align: center; }</style>
+<style>html, body { margin: 0; height: 100%; background: #0b0712; overflow: hidden; overscroll-behavior: none; } #g { position: fixed; inset: 0; } noscript, #ld { position: fixed; inset: 0; display: grid; place-items: center; color: #fff3e2; font: 18px/1.6 system-ui, sans-serif; padding: 24px; text-align: center; } #ld { margin: 0; font-family: Galmuri11, system-ui, sans-serif; } #ld a { color: #ffd676; }</style>
 </head>
 <body>
 <main id="g"></main>
-<noscript>자바스크립트를 켜야 할 수 있는 게임입니다.</noscript>
+<p id="ld">불러오는 중</p>
+<noscript><style>#ld { display: none; }</style>자바스크립트를 켜야 할 수 있는 게임입니다.</noscript>
 <script type="module">
-import { Polaris } from './game.js';
-const g = document.getElementById('g');
-Polaris.mount(g, { img: 'img/', page: true, home: '../', homeText: '게임 라이브러리' }).catch((e) => { console.error(e); g.innerHTML = '<p class="no">이 브라우저에서는 그림을 그릴 수 없습니다(WebGL2 필요). 다른 브라우저로 열어 주세요.</p>'; });
+const ld = document.getElementById('ld'), gl = document.createElement('canvas').getContext('webgl2');
+if (!gl) ld.textContent = '이 브라우저에서는 그림을 그릴 수 없습니다(WebGL2 필요). 다른 브라우저로 열어 주세요.';
+else try {
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  const { Polaris } = await import('./game.js');
+  await Polaris.mount(document.getElementById('g'), { img: 'img/', page: true, home: '../', homeText: '게임 라이브러리' });
+  ld.remove();
+} catch (e) { console.error(e); ld.innerHTML = '<span>게임을 불러오지 못했습니다.<br><a href="">다시 불러오기</a></span>'; }
 </script>
 </body>
 </html>
