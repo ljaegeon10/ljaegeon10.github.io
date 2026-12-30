@@ -76,7 +76,7 @@ const keeper = {
   out(G) { G.objs = G.S.objs = G.objs.filter((q) => !q.boss); return has(G, '서은수') ? ['“아이가… 다 내려왔습니까.”', '내려왔다. 숫자를 다 세면서.'] : ['“아이가… 다 내려왔습니까.”', '시계만 대답 대신 한 번 울렸다.']; },
 };
 
-/* ---------- 온지평, 마흔둘: 내가 하는 대로 한다. 끝에는 싸우지 않는다 */
+/* ---------- 온지평, 32세: 내가 하는 대로 한다. 끝에는 싸우지 않는다 */
 const own = {
   init(G, b) { b.x = G.lock[1] - 130; b.vx = b.vy = 0; b.f = -1; b.m = 'stand'; b.q = 1.6; b.k2 = 0; b.path = []; b.echo = null; b.tr = []; b.said = b.said || 0; b.on = 1; b.took = b.must = 0; b.ph0 = b.hp > 11 ? 0 : b.hp > 7 ? 1 : 2; if (!b.again) say(G, '“…누구야.”', 2.6); },
   step(G, b, DT) {

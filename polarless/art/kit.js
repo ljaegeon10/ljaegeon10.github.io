@@ -76,7 +76,7 @@ export function clouds(L, box, colors, o = {}) { L.brush({ z: 1, occ: 0, emis: 0
 /** 장소마다 인물에 얹는 빛: 전체 색, 역광(해가 있는 쪽) */
 export const LIGHT = {
   glass: { mul: 0xffe6de, rim: [-1, -1, 0xffe0b4, 0.7, 0.22] }, gear: { mul: 0xeac8c0, rim: [-1, -1, 0xff9a4c, 0.75, 0.25] }, nail: { mul: 0xc0b4e0, rim: [-1, -1, 0xc8b4f0, 0.7, 0.3] },
-  day: { mul: 0xfff0dc, rim: [-1, -1, 0xfff2c4, 0.7, 0.2] }, dusk: { mul: 0xf6dcd2, rim: [-1, -1, 0xffb464, 0.8, 0.22] }, night: { mul: 0xa8b0d8, rim: [-1, -1, 0xf0a890, 0.8, 0.35] }, dawn: { mul: 0xffffff, rim: [-1, -1, 0xffffff, 0.6, 0.4] }, boss: { mul: 0xc0c0e0, rim: [1, -1, 0x9fb8e8, 0.6, 0.35] },
+  ttl: { mul: 0xb48ca8, rim: [1, -1, 0xffb464, 0.95, 0.3] }, day: { mul: 0xfff0dc, rim: [-1, -1, 0xfff2c4, 0.7, 0.2] }, dusk: { mul: 0xf6dcd2, rim: [-1, -1, 0xffb464, 0.8, 0.22] }, night: { mul: 0xa8b0d8, rim: [-1, -1, 0xf0a890, 0.8, 0.35] }, dawn: { mul: 0xffffff, rim: [-1, -1, 0xffffff, 0.6, 0.4] }, boss: { mul: 0xc0c0e0, rim: [1, -1, 0x9fb8e8, 0.6, 0.35] },
 };
 /** 인형을 그 장소의 빛으로 마무리해서 그린다 */
 export function show(r, P, place, x, y, o = {}) { const L = LIGHT[place]; if (o.mul !== 0) P.mul(L.mul); P.rim(...L.rim); if (o.tint) P.tint(o.tint[0], o.tint[1]); if (o.shadow !== 0) castOn(r, P, x, y + (o.lift || 0), place, o.lift || 0); P.draw(r, x, y, o.z); }

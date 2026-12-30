@@ -1,6 +1,7 @@
 // 세 구간과 풀밭: 지형, 적, 배경, 빛
 import * as K from './kit.js';
 import * as Wd from './world.js';
+import { TTL } from './title.js';
 const { R, Z, put, lin } = K;
 export let WH = 360; let V = 0, U = 0.5; const H1 = (i, n) => K.hash1(i + V * 37, n), mix = (a, b, k) => [16, 8, 0].reduce((s, h) => s | Math.round(((a >> h) & 255) * (1 - k) + ((b >> h) & 255) * k) << h, 0);
 //                                      // 지금 단계의 높이
@@ -138,8 +139,8 @@ function cylr(x, y, w, h) { return K.formRound({ of: 'cylinder', box: [x, y, w, 
 
 /** 한 단계를 구워서 돌려준다. S: { place, W, H, solids: [[x0, x1, 윗면, 종류, 아랫면]] } */
 export function bakePlace(S, view) {
-  WH = S.H; V = S.i >= 0 && !S.pro && S.k !== undefined ? S.i % 97 : 0; U = V || S.k === 0 ? (S.k || 0) / Math.max(1, (S.n || 1) - 1) : 0.5; const id = S.place, D = PLACES[id], stack = K.layerStack({ planes: PLANES, near: 0, sky: true, haze: D.haze2 ? { ...D.haze, color: mix(D.haze.color, D.haze2, U) } : D.haze });
+  WH = S.H; V = S.i >= 0 && !S.pro && S.k !== undefined ? S.i % 97 : 0; U = V || S.k === 0 ? (S.k || 0) / Math.max(1, (S.n || 1) - 1) : 0.5; const id = S.place, D = S.ttl ? { ...PLACES[id], ...TTL, haze2: 0, env: (s) => base(s, TTL.env) } : PLACES[id], stack = K.layerStack({ planes: PLANES, near: 0, sky: true, haze: D.haze2 ? { ...D.haze, color: mix(D.haze.color, D.haze2, U) } : D.haze });
   const stages = ['sky', 'nail', 'far', 'mid'].map((n) => ({ name: n, paint(c) { const L = c.layers[n]; D[n](L, S); if (n === 'far') { const m = MK[S.ch]?.[S.k]; if (m && !S.pro && S.place !== 'dawn') MARK[m](L, D.mk); } if (n === 'mid') K.bakeOcclusion(L); } }));
-  stages.push({ name: 'surface', paint(c) { const L = c.layers.surface; S.solids.forEach((s, i) => ground[id](L, s, i)); K.bakeOcclusion(L); } });
+  stages.push({ name: 'surface', paint(c) { const L = c.layers.surface; S.solids.forEach((s, i) => (S.ttl ? TTL.ground(L, s, i, WH) : ground[id](L, s, i))); K.bakeOcclusion(L); } });
   return { D, S, stack, env: D.env(stack), layers: K.bakeScene({ layers: stack.layers, stages, view, size: [S.W, S.H], seed: 7 }) };
 }

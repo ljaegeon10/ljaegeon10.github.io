@@ -1,9 +1,9 @@
 // 소리: 배경음과 효과음은 CC0 파일(snd/, 출처는 snd/CREDITS.txt), 윈치 소리와 바람은 그 자리에서 합성한다
-export const LOOP = { title: 114.0842, day: 179.5, glass: 165.63, dusk: 192.544, gear: 80.4, night: 142.6208, nail: 124.6353, boss: 80.5, chase: 77.2261, noon: 72.4, bike: 68.9714, last: 53.7333, dawn: 94.313, self: 77.8194 };
+export const LOOP = { title: 114.0842, day: 179.5, glass: 165.63, dusk: 192.544, gear: 80.4, night: 142.6208, nail: 124.6353, boss: 80.5, chase: 77.2261, noon: 72.4, bike: 68.9714, last: 53.7333, dawn: 94.313, self: 77.8194, fall: 40.18 };
 /* 곡마다 잰 크기로 맞춘 값: 달리는 곡 -24dB 안팎, 보스와 쫓김은 조금 크게, 결말은 가장 크게 (_dev/mix.js) */
-const LV = { title: 1.33, day: 1.52, glass: 1.21, dusk: 1.24, gear: 1.33, night: 1.53, nail: 1.39, boss: 1.6, chase: 1.63, noon: 1.21, bike: 1.51, last: 1.68, dawn: 1.8, self: 1.46 };
+const LV = { title: 1.33, day: 1.52, glass: 1.21, dusk: 1.24, gear: 1.33, night: 1.53, nail: 1.39, boss: 1.6, chase: 1.63, noon: 1.21, bike: 1.51, last: 1.68, dawn: 1.8, self: 1.46, fall: 1.5 };
 /* 자장가: 곡마다 '도'의 높이(MIDI). 단조 곡은 나란한 장조의 도를 쓴다. 다섯 음만 쓰므로 어디서 울려도 어울린다 */
-export const DO = { title: 72, bike: 72, last: 72, dawn: 72, self: 72, day: 72, glass: 72, gear: 72, dusk: 70, night: 67, nail: 77, boss: 70, chase: 74, noon: 75 };
+export const DO = { title: 72, bike: 72, last: 72, dawn: 72, self: 72, day: 72, glass: 72, gear: 72, dusk: 70, night: 67, nail: 77, boss: 70, chase: 74, noon: 75, fall: 72 };
 /* 곡 안에서 조가 바뀌면 자장가도 따라간다: [파일의 초, 도] */
 export const TURN = { chase: [[0, 75], [16.03, 67]], nail: [[0, 72], [57.1, 75], [68.35, 66], [79.6, 74], [90.85, 70]] };
 export const PHRASE = [[4, 7, 9, 7, 4, 2], [4, 7, 9, 12, 9, 7], [12, 14, 16, 14, 12, 9], [4, 7, 9, 7, 4, 2]];
@@ -15,10 +15,10 @@ const FX = 'pin pin2 go go2 cut1 cut2 cut3 boom clang dawn hurt step1 step2 step
 export class Snd {
   constructor(dir = 'snd/') { this.on = true; this.dir = dir; this.b = {}; this.vm = this.vs = 1; this.rate = 1; this.glow = 0; this.weak = this.nap = false; this.k = 0; }
   async buf(n) { if (this.b[n]) return this.b[n]; const r = await fetch(this.dir + n + '.aac'); if (!r.ok) throw new Error(n); return (this.b[n] = await this.c.decodeAudioData(await r.arrayBuffer())); }
-  /** 배경음 바꾸기: 1.2초에 걸쳐 겹친다. 파일을 못 읽으면 합성 박자로 대신한다 */
-  async music(n) {
-    this.want = n; if (!this.c || this.cur === n) return; this.cur = n; const old = this.mu; this.mu = null; const t = this.c.currentTime; if (old) { old.g.gain.setTargetAtTime(0, t, .45); old.s.stop(t + 2.4); for (const k in this.b) if (k.startsWith('m_') && k !== 'm_' + n) delete this.b[k]; } if (!n) { this.synth = 0; return; }
-    try { const b = await this.buf('m_' + n); if (this.cur !== n) return; this.synth = 0; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .4; s.loopEnd = LOOP[n]; g.gain.value = 0; g.gain.setTargetAtTime(LV[n] * .62, this.c.currentTime, .5); s.connect(g); g.connect(this.mf); s.start(0, .4); this.mu = { s, g, lv: LV[n] * .62, n, at: 0, t: this.c.currentTime, r: 1 }; this.mf.frequency.cancelScheduledValues(this.c.currentTime); this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, .1); } catch { if (this.cur === n) this.synth = 1; }
+  /** 배경음 바꾸기: 1.2초에 걸쳐 겹친다. 파일을 못 읽으면 합성 박자로 대신한다. cut을 주면 앞 곡을 뚝 끊고 cut초 뒤에 첫 박부터 바로 울린다 */
+  async music(n, cut = 0) {
+    this.want = n; if (!this.c || this.cur === n) return; this.cur = n; const old = this.mu; this.mu = null; const t = this.c.currentTime; if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, cut ? .02 : .45); old.s.stop(t + (cut ? .3 : 2.4)); for (const k in this.b) if (k.startsWith('m_') && k !== 'm_' + n) delete this.b[k]; } if (!n) { this.synth = 0; return; }
+    try { const b = await this.buf('m_' + n); if (this.cur !== n) return; this.synth = 0; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .4; s.loopEnd = LOOP[n]; const at = Math.max(this.c.currentTime, cut ? t + cut : 0); g.gain.value = 0; if (cut) g.gain.setValueAtTime(LV[n] * .62, at); else g.gain.setTargetAtTime(LV[n] * .62, at, .5); s.connect(g); g.connect(this.mf); s.start(at, .4); this.mu = { s, g, lv: LV[n] * .62, n, at: 0, t: at, r: 1 }; this.mf.frequency.cancelScheduledValues(this.c.currentTime); this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, .1); } catch { if (this.cur === n) this.synth = 1; }
   }
   /** 세상이 느려지면 배경음도 가라앉는다 */
   /** 곡이 지금 파일의 몇 초를 지나는가. 느려진 만큼도 센다 */
@@ -70,6 +70,8 @@ export class Snd {
   beat() { this.tone(82, .16, .5, 'sine', 0, 46); }
   /* 자장가 한 소절. 마지막 음(도)은 결말에서만 울린다 */
   lull(end, at = 0, g = .26) { [[4, 0], [7, .7], [9, 1.05], [7, 1.75], [4, 2.1], [2, 2.8]].forEach(([n, t]) => { this.box(n, at + t, g); this.box(n, at + t, g * .35, -12); }); if (end) this.last(at + 3.5); }
+  /** 가까이서 터졌다: 낮은 울림과 귀울림. 귀울림만 남은 사이에 다음 곡이 들어온다 */
+  blast() { this.fx('boom', 1); this.fx('boom', .8, .55); this.fx('wall', 1, .7); this.fx('hurt', .5); this.tone(74, 1.9, .9, 'sine', 0, 24); this.hiss(1.3, .8, 900, .5, 0, 90); const c = this.c; if (!c) return; const t = c.currentTime; for (const [f, g] of [[4180, .05], [6270, .024]]) { const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f; e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(g, t + .09); e.gain.setValueAtTime(g, t + .7); e.gain.exponentialRampToValueAtTime(.0001, t + 3.4); o.connect(e); e.connect(this.m); o.start(t); o.stop(t + 3.5); } }
   /** 비어 있던 마지막 음 */
   last(at = 0) { this.box(0, at, .42); this.box(0, at, .2, -12); this.box(0, at + .02, .12, 12); for (const [f, g] of [[65.4, .34], [130.8, .3], [196, .2], [329.6, .14], [392, .1]]) this.tone(f, 4.6, g, 'triangle', at); }
   /* 바람과 박자. place: day | dusk | night | dawn | '' */
