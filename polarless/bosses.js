@@ -16,7 +16,7 @@ const embers = (G, x, y, n, sp, v) => { const p = G.p, a0 = Math.atan2(p.y - 24 
 
 /* ---------- 하유진: 던진 덩어리에 못을 박아 되돌려 준다 */
 const thrower = {
-  init(G, b) { b.x = b.x0 = G.lock[1] - 96; b.f = -1; b.wind = 0; b.open = 0; b.stun = 0; b.q = 1.6; b.lumps = 0; say(G, '“그늘로! 그늘로 가!”', 3); },
+  init(G, b) { b.x = b.x0 = G.lock[1] - 96; b.f = -1; b.wind = 0; b.open = 0; b.stun = 0; b.q = 1.6; b.lumps = 0; if (!b.again) say(G, '“그늘로! 그늘로 가!”', 3); },
   step(G, b, DT) {
     const p = G.p, S = G.S, rage = b.hp <= b.max / 2, cx = b.x + b.f * 1, cy = b.y - 80 + (b.stun > 0 ? 9 : 0); b.stun -= DT; b.q -= DT; b.f = p.x < b.x ? -1 : 1; if (b.stun > 0 && b.took >= 2 && b.hurt < 0.3) { b.stun = 0; b.took = 0; b.q = 0.8; b.jump = 0.001; b.jx = b.x; b.tx = b.x > (G.lock[0] + G.lock[1]) / 2 ? G.lock[0] + 96 : G.lock[1] - 96; G.snd.fx('go', .7, .6); G.ring(b.x, b.y - 80, 0xff8c2e, 70); if (Math.abs(p.x - b.x) < 60) { p.vx = (p.x < b.x ? -1 : 1) * 260; p.vy = -160; } }
     if (b.jump) { b.jump += DT; const k = Math.min(1, b.jump / 0.8); b.x = b.jx + (b.tx - b.jx) * k; b.y = S.base - sin(k * PI) * 96; if (k >= 1) { b.jump = 0; b.y = S.base; G.shake(9); G.snd.fx('slam', .8); G.dust(b.x, S.base, 16); if (Math.abs(p.x - b.x) < 40 && p.y > S.base - 30) G.hurt(1, sgn(p.x - b.x) || 1); b.q = 0.9; } }
@@ -51,17 +51,17 @@ function lump(r, x, y, R, a, t) { const B = r.batch, f = r.fx, g = K.R.VIOLET; B
 /* ---------- 서기범: 도는 바늘을 피하고, 태엽 둘을 감아 시계를 세운다 */
 const HAND = 168;
 const keeper = {
-  init(G, b) { const c = (G.lock[0] + G.lock[1]) / 2, S = G.S; b.x = c; b.a = PI * 0.75; b.open = 0; b.f = -1; b.py = S.base - 112; b.waves = []; b.stopped = 0; b.gate = 0; for (const [i, s] of [[0, -1], [1, 1]]) G.objs.push({ k: 'W', x: c + s * (G.lock[1] - G.lock[0] - 150) / 2, y: S.base - 108, id: 'boss' + i, turns: 1.6, hold: 4.2, v: 0, a: 0, sh: 0, boss: 1 }); say(G, '“은수야, 계단으로. 숫자 세면서 내려가.”', 3.6); },
+  init(G, b) { const c = (G.lock[0] + G.lock[1]) / 2, S = G.S; b.x = c; b.a = PI * 0.75; b.open = 0; b.f = -1; b.py = S.base - 112; b.waves = []; b.stopped = 0; b.gate = 0; for (const [i, s] of [[0, -1], [1, 1]]) G.objs.push({ k: 'W', x: c + s * (G.lock[1] - G.lock[0] - 150) / 2, y: S.base - 108, id: 'boss' + i, turns: 1.6, hold: 4.2, v: 0, a: 0, sh: 0, boss: 1 }); if (!b.again) say(G, '“은수야, 계단으로. 숫자 세면서 내려가.”', 3.6); },
   step(G, b, DT) {
-    const p = G.p, S = G.S, hard = 1 - b.hp / b.max, both = Math.min(G.link.boss0 || 0, G.link.boss1 || 0) > 0; b.f = p.x < b.x ? -1 : 1;
-    if (both && !b.stopped && !(b.cool > 0)) { b.stopped = 1; b.took = 0; G.snd.fx('latch', 1, .7); G.snd.fx('bell', .8, .6); G.shake(6); G.ring(b.x, b.py, 0xffd676, 90); if (!b.tip2) { b.tip2 = 1; G.hint('시계가 멎었다. 시계판이 열린 동안 벤다'); G.hintT = 3; } } b.cool = (b.cool || 0) - DT; if (!both) b.stopped = 0; if (b.took >= (b.stopped ? 3 : 2) && b.hurt < 0.3 && b.open > .3) { b.took = 0; b.gate = 0; if (b.stopped) { b.stopped = 0; b.cool = 5; for (const q of G.objs) if (q.boss) q.v = 0; if (G.shd) { G.shd.o.sh = 0; G.shd = null; } G.snd.fx('shut', .8); } }
+    const p = G.p, S = G.S, hard = 1 - b.hp / b.max, v0 = G.link.boss0 || 0, v1 = G.link.boss1 || 0, both = Math.min(v0, v1) > 0, full = Math.max(v0, v1) > .97 && Math.min(v0, v1) > .22; b.f = p.x < b.x ? -1 : 1;
+    if (full && !b.stopped && !(b.cool > 0)) { b.stopped = 1; b.took = 0; G.snd.fx('latch', 1, .7); G.snd.fx('bell', .8, .6); G.shake(6); G.ring(b.x, b.py, 0xffd676, 90); if (!b.tip2) { b.tip2 = 1; G.hint('시계가 멎었다. 시계판이 열린 동안 벤다'); G.hintT = 3; } } b.cool = (b.cool || 0) - DT; if (!both) b.stopped = 0; if (b.took >= 3 && b.hurt < 0.3 && b.open > .3) { b.took = 0; if (b.stopped) { b.stopped = 0; b.cool = 1.5; for (const q of G.objs) if (q.boss) q.v = 0; if (G.shd) { G.shd.o.sh = 0; G.shd = null; } G.snd.fx('shut', .8); } }
     const sp = (0.95 + hard * 0.75) * (b.stopped ? 0 : 1), a0 = b.a; b.a += sp * DT; const top = Math.floor((b.a + PI / 2) / TAU) !== Math.floor((a0 + PI / 2) / TAU);
-    if (top) { b.gate = 1.5; b.took = 0; G.snd.fx('bell', .7, .8); G.shake(3); b.n++; if (b.n === 1) { G.hint('긴 바늘이 열두 시를 지날 때 잠깐 열린다. 양쪽 태엽을 다 감으면 시계가 멎는다'); G.hintT = 5; } for (const s of [-1, 1]) b.waves.push({ x: b.x + s * 20, s, t: 0 }); if (hard > .4 && G.en.length < 2) { const s = b.n & 1 ? 1 : -1; G.en.push({ k: 'guard', x: b.x + s * 210, y: S.base, s: S.solids.at(-1), f: -s, t: 0, w: 0, i: 2, sum: 1 }); } }
-    b.gate -= DT; const open = b.gate > 0 || b.stopped; b.open += ((open ? 1 : 0) - b.open) * 0.14; if (Math.floor(b.a * 6 / PI) !== Math.floor(a0 * 6 / PI)) G.snd.fx('tick', .35, .8);
+    if (top) { G.snd.fx('bell', .7, .8); G.shake(3); b.n++; if (b.n === 1) { G.hint('벽의 톱니 둘을 다 감으면 시계가 멎는다. 하나는 그림자에게 맡겨도 된다'); G.hintT = 6; } for (const s of [-1, 1]) b.waves.push({ x: b.x + s * 20, s, t: 0 }); if (hard > .4 && G.en.length < 2) { const s = b.n & 1 ? 1 : -1; G.en.push({ k: 'guard', x: b.x + s * 210, y: S.base, s: S.solids.at(-1), f: -s, t: 0, w: 0, i: 2, sum: 1 }); } }
+    const open = b.stopped; b.open += ((open ? 1 : 0) - b.open) * 0.14; if (Math.floor(b.a * 6 / PI) !== Math.floor(a0 * 6 / PI)) G.snd.fx('tick', .35, .8);
     // 바늘: 곧게 나는 동안에는 지나간다
     const ax = cos(b.a), ay = sin(b.a), rx = p.x - b.x, ry = p.y - 22 - b.py, u = clamp(rx * ax + ry * ay, 30, HAND), d = Math.hypot(rx - ax * u, ry - ay * u); if (d < 15 && !(p.zip > 0) && !b.stopped && u > 34) G.hurt(1, sgn(-ay) || 1);
     for (const w of [...b.waves]) { w.t += DT; w.x += w.s * 190 * DT; if (Math.abs(p.x - w.x) < 11 && p.y > S.base - 15) G.hurt(1, w.s); if (w.x < G.lock[0] || w.x > G.lock[1]) b.waves.splice(b.waves.indexOf(w), 1); }
-    const cx = b.x + b.f * 2, cy = b.y - 72; b.core = { x: cx, y: cy, open: b.open > .5 }; if (slashing(p) && b.hurt <= 0 && Math.hypot(p.x - cx, p.y - 24 - cy) < 34) { if (b.open > .5) wound(G, b, cx, cy, p.blue ? 2 : 1); else if (p.blue) wound(G, b, cx, cy, 1); else { clank(G, cx, cy); b.hurt = 0.25; } } else if (!slashing(p) && b.open < .5 && Math.abs(p.x - b.x) < 30 && p.y > b.y - 90) G.hurt(1, sgn(p.x - b.x) || -1);
+    const cx = b.x + b.f * 2, cy = b.y - 72; b.core = { x: cx, y: cy, open: b.open > .5 }; if (slashing(p) && b.hurt <= 0 && Math.hypot(p.x - cx, p.y - 24 - cy) < 34) { if (b.open > .5) wound(G, b, cx, cy, p.blue ? 2 : 1); else { clank(G, cx, cy); b.hurt = 0.25; } } else if (!slashing(p) && b.open < .5 && Math.abs(p.x - b.x) < 30 && p.y > b.y - 90) G.hurt(1, sgn(p.x - b.x) || -1);
   },
   draw(G, r, b) {
     const P = G.G, t = G.t, f = r.fx, B = r.batch; f.style({ blend: 'add', lit: false, gain: 1, z: .6 }); f.ring(b.x, b.py, HAND + 6, 1, 0xffb464, .35); for (let i = 0; i < 12; i++) { const a = i * TAU / 12, l = i % 3 ? 6 : 12; f.line(b.x + cos(a) * (HAND - l), b.py + sin(a) * (HAND - l), b.x + cos(a) * HAND, b.py + sin(a) * HAND, i % 3 ? 1 : 3, 0xffd676, .55); }
@@ -74,7 +74,7 @@ const keeper = {
 
 /* ---------- 온지평, 마흔둘: 내가 하는 대로 한다. 끝에는 싸우지 않는다 */
 const own = {
-  init(G, b) { b.x = G.lock[1] - 130; b.vx = b.vy = 0; b.f = -1; b.m = 'stand'; b.q = 1.6; b.k2 = 0; b.path = []; b.echo = null; b.tr = []; b.said = 0; b.on = 1; say(G, '“…누구야.”', 2.6); },
+  init(G, b) { b.x = G.lock[1] - 130; b.vx = b.vy = 0; b.f = -1; b.m = 'stand'; b.q = 1.6; b.k2 = 0; b.path = []; b.echo = null; b.tr = []; b.said = b.said || 0; b.on = 1; if (!b.again) say(G, '“…누구야.”', 2.6); },
   step(G, b, DT) {
     const p = G.p, S = G.S, [l0, l1] = G.lock, far = p.x - b.x, ph = b.hp > 11 ? 0 : b.hp > 7 ? 1 : 2; b.q -= DT; b.path.push([p.x, p.y, p.f, slashing(p) ? 1 : 0, p.pin ? [p.pin.x, p.pin.y] : 0, p.on, p.vx, p.vy, p.k]); if (b.path.length > 100) b.path.shift(); if (b.tr.length > 12 || (b.m !== 'dash' && b.m !== 'spin')) b.tr.shift();
     const L = [[12, '“놓으면 떨어져.”'], [8, '“하루만 더. 하루만.”'], [5, '“그 손, 너도 못 펴잖아.”']]; if (b.said < 3 && b.hp <= L[b.said][0]) { say(G, L[b.said][1], 3.4); b.said++; }
@@ -106,7 +106,7 @@ const own = {
     if (b.m === 'hold') { B.line(h[0], h[1], b.x + 60, -10, 1, 0x8fd3f7); r.addLight({ x: h[0], y: h[1], radius: 70, color: [.35, .7, 1], intensity: .6, soft: true }); } else B.line(h[0], h[1], h[0] + 190, -20, 1, 0x5c2a30); if (b.m === 'spin') { B.line(h[0], h[1], b.px, b.py, 1.4, 0xff8c2e); f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); f.star(b.px, b.py, 8, 0xffb464, 1); }
     if (b.m === 'spin0') { f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); f.ring(clamp(G.p.x, G.lock[0] + 100, G.lock[1] - 100), G.S.base - 128, 96, 1, 0xff7a2a, .5); }
     if (b.m === 'aim') { const a = b.a ?? 0, k = clamp(1 - b.q / .5, 0, 1); f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); f.line(b.x, b.y - 26, b.x + cos(a) * 340, b.y - 26 + sin(a) * 340, b.q < .18 ? 3 : 1, b.q < .18 ? 0xffe0a0 : 0xff7a2a, .35 + .5 * k); }
-    if (b.m !== 'hold') { f.style({ blend: 'add', lit: false, gain: 1, z: .37 }); f.rect(Math.round(b.x + b.f * 5 - 1), Math.round(b.y - 40), 3, 1, 0xffd070, 1); r.addLight({ x: b.x, y: b.y - 26, radius: 70, color: [1, .45, .16], intensity: .5, soft: true }); }
+    if (b.m !== 'hold') { f.style({ blend: 'add', lit: false, gain: 1, z: .37 }); f.rect(Math.round(b.x + b.f * 5 - 1), Math.round(b.y - 40), 3, 1, 0xffd070, 1); f.style({ blend: 'add', lit: false, gain: 1, z: .42 }); f.glow(b.x, b.y - 26, 46, 0xc8401c, .32, 3); r.addLight({ x: b.x, y: b.y - 26, radius: 110, color: [1, .45, .16], intensity: .9, soft: true }); }
   },
   out() { return null; },
 };
@@ -117,6 +117,12 @@ const KIND = { thrower, keeper, own };
 export function bossIn(G) {
   const o = G.S.boss, l = o.x - 60; G.lock = [l, l + Math.max(G.W, 540)]; const b = G.boss = { k: o.kind, x: 0, y: G.S.base, hp: o.hp, max: o.hp, t: 0, q: 2, open: 0, hurt: 0, m: '', n: 0 };
   G.foe.firstChild.textContent = o.name; G.foe.hidden = false; G.foe.querySelector('i').style.width = '100%'; G.snd.scene('boss'); G.shake(6); G.snd.snap(); KIND[o.kind].init(G, b);
+}
+/** 매듭이 다 풀렸다: 그 국면의 처음으로 돌아간다. 마지막에 붙들고 선 뒤로는 되돌리지 않는다 */
+const PHASE = { thrower: [1, .5], keeper: [1, .667, .334], own: [1, .688, .438] };
+export function bossAgain(G) {
+  const b = G.boss; if (b.m === 'hold') return; const at = PHASE[b.k].map((u) => Math.round(u * b.max)).filter((h) => h >= b.hp).at(-1) ?? b.max, keep = { k: b.k, max: b.max, hp: at, said: b.said, tip: b.tip, tip2: b.tip2, again: 1, x: 0, y: G.S.base, t: 0, q: 2, open: 0, hurt: 0, m: '', n: Math.max(1, b.n) };
+  G.objs = G.S.objs = G.objs.filter((q) => !q.lump && !q.boss); if (G.shd) G.shd = null; G.balls.length = 0; G.en.length = 0; G.hint(''); G.boss = keep; G.safe = [G.lock[0] + 60, G.S.base]; G.foe.querySelector('i').style.width = at / b.max * 100 + '%'; KIND[b.k].init(G, keep);
 }
 export const stepBoss = (G, ws) => { const b = G.boss; b.t += ws / 60; b.hurt -= 1 / 60; KIND[b.k].step(G, b, ws / 60); };
 export const drawBoss = (G, r) => KIND[G.boss.k].draw(G, r, G.boss);

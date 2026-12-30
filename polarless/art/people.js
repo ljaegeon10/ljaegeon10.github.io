@@ -123,11 +123,16 @@ export function shade(P, q) {
   const st = m === 'reach' ? sin(k) * 6 : 0; leg(-1.5, -5 - st, -0.6 - max(0, -cos(k)) * (m === 'reach' ? 2 : 0), BK[0]); leg(1.5, 4 + st, -0.6 - max(0, cos(k)) * (m === 'reach' ? 2 : 0), BK[1]);
   const claw = (x, y, a, c) => { for (let i = -1; i < 3; i++) P.cap(x, y, x + cos(a + (i - 0.5) * 0.4) * 5.4, y + sin(a + (i - 0.5) * 0.4) * 5.4, 0.9, 0.4, c); };
   const arm = (hx, hy, side, c, ca) => { const J = joint(bow, sh + 1, hx, hy, 11, 11, side); P.cap(bow, sh + 1, J[0], J[1], 2, 1.5, c); P.cap(J[0], J[1], J[2], J[3], 1.5, 1.1, c); claw(J[2], J[3], ca, c); };
-  if (m === 'reach') arm(19 + s, -29 - s, 1, BK[0], 0.1); else if (m === 'guard') arm(11, -33, -1, BK[0], -1.2); else arm(12, -30, 1, BK[0], 0);
+  if (m === 'reach') arm(19 + s, -29 - s, 1, BK[0], 0.1); else if (m === 'guard') arm(11, -33, -1, BK[0], -1.2); else if (m === 'pair' || m === 'stand') arm(-9, -14, 1, BK[0], 1.6); else if (m === 'lamp') arm(9, -20, 1, BK[0], .4); else if (m === 'cut') arm(13, -31, -1, BK[0], -.4); else arm(12, -30, 1, BK[0], 0);
   P.seam = BK[3]; P.poly([bow - 5, sh, bow - 2, sh - 2.4, bow + 4, sh - 2, bow + 5.4, sh + 3, 4, -17, 5, -12, 1, -14, -2, -9, -4, -14, -8, -10, -5, -18], BK[1]); P.seam = -1; P.poly([bow + 1, sh - 1, bow + 4.4, sh, 4, -18, 1, -18], BK[2]);
   // 얼굴이 있던 자리
   P.seam = BK[3]; P.poly([HX - 5, HY + 1, HX - 7, HY - 4 + s, HX - 3.4, HY - 4.4, HX - 2, HY - 7.4, HX + 1.4, HY - 5.6, HX + 4, HY - 4, HX + 4.6, HY + 1, HX + 2, HY + 4.6, HX - 2, HY + 4.4], BK[1]); P.seam = -1; P.poly([HX + 0.6, HY - 3.6, HX + 3.4, HY - 3, HX + 3.8, HY + 1, HX + 1.4, HY + 3.4, HX - 0.4, HY], BK[0]);
-  if (m === 'reach') arm(20 - s, -22 + s, 1, BK[2], 0.05); else if (m === 'guard') { arm(12, -23, 1, BK[2], -1.4); P.seam = BK[0]; P.poly([12, -40, 15.4, -39, 16.4, -4, 12.4, -3], 0x4a2c34); P.seam = -1; P.poly([14.4, -39, 15.4, -39, 16.4, -4, 15.2, -4], 0xa05a40); for (let i = 0; i < 4; i++) P.line(12, -34 + i * 9, 16, -34 + i * 9, 0x22141c, true); } else { const w = q.wind ?? 0; arm(-8 + w * 24, -40 + w * 8, -1, BK[2], -2.4 + w * 2.4); if (w < 0.5) { P.e = 1; P.ell(-11 + w * 24, -44 + w * 8, 2.6, 2.6, hc[0]); P.ell(-11 + w * 24, -44 + w * 8, 1.4, 1.4, hc[1]); P.e = 0; } }
+  if (m === 'reach') arm(20 - s, -22 + s, 1, BK[2], 0.05); else if (m === 'guard') { arm(12, -23, 1, BK[2], -1.4); P.seam = BK[0]; P.poly([12, -40, 15.4, -39, 16.4, -4, 12.4, -3], 0x4a2c34); P.seam = -1; P.poly([14.4, -39, 15.4, -39, 16.4, -4, 15.2, -4], 0xa05a40); for (let i = 0; i < 4; i++) P.line(12, -34 + i * 9, 16, -34 + i * 9, 0x22141c, true); }
+  else if (m === 'pair') arm(19, -29 + s * .6, 1, BK[2], 0);
+  else if (m === 'stand') { arm(9, -15, 1, BK[2], 1.3); P.cap(9.5, -11, 10.5, -8, 1, 1, 0xfff3e2); }
+  else if (m === 'cut') { arm(14, -34, -1, BK[2], -.7); const o = q.snip > 0 ? .04 : .42 + .1 * s, bl = (a, c1, c2) => { const x = 16 + cos(a) * 17, y = -36 + sin(a) * 17; P.poly([15 - sin(a) * 1.8, -36 + cos(a) * 1.8, x, y, 15 + sin(a) * 1.8, -36 - cos(a) * 1.8], c1); P.line(16, -36, x, y, c2); }; bl(-.95 - o, 0x6d6270, 0xc9bdc4); bl(-.95 + o, 0x8a7d88, 0xf6e6c6); P.ell(16, -36, 1.6, 1.6, 0x2a1628); }
+  else if (m === 'lamp') { arm(11, -41, -1, BK[2], -1.2); P.line(12, -44, 12, -41, 0x6f5446); P.poly([8, -41, 16, -41, 17, -31, 7, -31], 0x4a2c34); P.e = 1; P.poly([9.4, -39.6, 14.6, -39.6, 15.4, -32.4, 8.6, -32.4], 0xffc45a); P.ell(12, -36, 1.6, 2.6 + .4 * s, 0xfff2c0); P.e = 0; P.line(7, -41, 17, -41, 0xa05a40); P.line(7, -31, 17, -31, 0xa05a40); }
+  else { const w = q.wind ?? 0; arm(-8 + w * 24, -40 + w * 8, -1, BK[2], -2.4 + w * 2.4); if (w < 0.5) { P.e = 1; P.ell(-11 + w * 24, -44 + w * 8, 2.6, 2.6, hc[0]); P.ell(-11 + w * 24, -44 + w * 8, 1.4, 1.4, hc[1]); P.e = 0; } }
   // 가슴에 남은 불씨
   if (q.ember !== 0) { P.e = 1; const p = sin(t * 5 + (q.seed || 0)) > 0 ? 1 : 0; P.poly([bow, sh + 2, bow + 2.4, sh + 4.6, bow, sh + 8 + p, bow - 2.4, sh + 4.6], hc[0]); P.ell(bow, sh + 4.8, 1.3, 1.6, hc[1]); P.line(bow + 2, sh + 8, bow + 3, sh + 11, hc[0]); P.line(bow - 2, sh + 2, bow - 3, sh, hc[0]); P.e = 0; }
   P.heart = [P.X(bow, sh + 5) - P.ox, P.Y(bow, sh + 5) - P.oy]; return P;
@@ -163,7 +168,7 @@ const NHEAD = [
   '.kkkkk.wwWWWw..',
   '..kkk...www....',
 ];
-const NP = { k: N.k[1], K: N.k[3], w: N.w[2], W: N.w[3], c: N.w[0], y: N.y[1], Y: N.y[2] };
+const NP = { k: N.k[1], K: N.k[3], w: N.w[2], W: N.w[3], c: N.w[0], y: N.y[1], Y: N.y[2] }, ND = { ...NP, y: N.k[2], Y: N.k[3] };
 export function noon(P, q) {
   const t = q.t || 0, m = q.mode || 'idle', hv = m === 'work' || m === 'sit' ? 0 : round(sin(t * 1.7) * 1.4) - 3, dead = q.dim || 0, y = dead ? N.w : N.y, W = N.w, K = N.k; P.frame(q.face || 1, q.a || 0, 0, -20, 0, hv);
   let fn = [5, -1], ff = [-5, -2], hn = [8, -17], hf = [-7, -17]; if (m === 'point') { hn = [16, -32]; hf = [-6, -20]; } else if (m === 'work') { hn = [12, -28]; hf = [11, -22]; fn = [8, 0]; ff = [-8, 0]; } else if (m === 'fly') { fn = [-5, -2]; ff = [-10, -4]; hn = [3, -12]; hf = [-9, -14]; } else if (m === 'talk') { hn = [12, -24 + round(sin(t * 3))]; hf = [-5, -18]; } else if (m === 'sit') { fn = [13, -4]; ff = [9, -2]; hn = [7, -14]; hf = [-6, -12]; }
@@ -180,7 +185,7 @@ export function noon(P, q) {
   P.poly([-2.6, sh + 6, 2.8, sh + 6, 2.6, hip, -2.4, hip], K[1]); P.line(-2, sh + 8, 2, sh + 8, K[3], true); P.line(-2, sh + 10, 2, sh + 10, K[3], true); P.poly([-4.6, sh - 0.5, 5.2, sh - 0.5, 5.6, sh + 4, 3.6, sh + 7.5, -3.4, sh + 7.5, -4.8, sh + 4], W[2]); P.seam = -1; P.poly([0.6, sh, 5, sh, 5.4, sh + 4, 3.4, sh + 7, 1, sh + 7], W[3]); P.poly([-4.6, sh, -2.6, sh, -2.6, sh + 7, -4.6, sh + 4], W[1]); dot(2, sh + 3.6, 1.6, y[2]); P.seam = K[0]; P.poly([-4.4, hip - 3, 4.4, hip - 3, 5, hip + 2, 0, hip + 4, -5, hip + 2], W[2]); P.seam = -1; P.line(-4, hip - 3, 4, hip - 3, W[3], true); P.line(0, hip - 1, 0, hip + 2, W[0], true);
   // 가까운 팔: 공구가 된 굵은 아래팔
   P.seam = K[0]; { const J = joint(1.4, sh + 2.6, hn[0], hn[1], 8, 9, 1), dx = J[2] - J[0], dy = J[3] - J[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l; P.cap(1.4, sh + 2.6, J[0], J[1], 1.7, 1.6, K[2]); P.cap(1.2, sh + 1.6, 1.2, sh + 1.6, 3.2, 3.2, W[3]); P.cap(J[0], J[1], J[2], J[3], 3.4, 2.5, W[2]); P.seam = -1; P.line(J[0], J[1] - 2, J[2], J[3] - 1.6, W[3], true); dot(J[0] + ux * 3, J[1] + uy * 3, 1, y[1]); for (const s of [-1.4, 1.4]) P.cap(J[2] + ux * 2 - uy * s, J[3] + uy * 2 + ux * s, J[2] + ux * 5 - uy * s * 0.6, J[3] + uy * 5 + ux * s * 0.6, 0.8, 0.6, K[2]); dot(J[2] + ux * 2, J[3] + uy * 2, 1); P.hand = [(J[2] + ux * 5) * (q.face || 1), J[3] + uy * 5 + hv]; }
-  P.seam = K[0]; P.map(NHEAD, NP, 0.6, sh - 6, dead ? '' : 'yY'); P.seam = -1; return P;
+  P.seam = K[0]; P.map(NHEAD, dead ? ND : NP, 0.6, sh - 6, dead ? '' : 'yY'); P.seam = -1; return P;
 }
 
 /* ---------- 장마다 다른 큰 그림자 */

@@ -1,26 +1,46 @@
 // 소리: 배경음과 효과음은 CC0 파일(snd/, 출처는 snd/CREDITS.txt), 물레 소리와 바람은 그 자리에서 합성한다
 export const LOOP = { title: 114.0842, day: 179.5, glass: 165.63, dusk: 192.544, gear: 80.4, night: 142.6208, nail: 124.6353, boss: 80.5, chase: 77.2261, noon: 72.4, bike: 68.9714, last: 53.7333, dawn: 94.313, self: 77.8194 };
-const LV = { title: .95, day: .8, glass: .8, dusk: .85, gear: .8, night: 1, nail: .85, boss: .95, chase: .95, noon: .8, bike: 1, last: 1.05, dawn: 1.1, self: 1 };
+/* 곡마다 잰 크기로 맞춘 값: 달리는 곡 -24dB 안팎, 보스와 쫓김은 조금 크게, 결말은 가장 크게 (_dev/mix.js) */
+const LV = { title: 1.33, day: 1.52, glass: 1.21, dusk: 1.24, gear: 1.33, night: 1.53, nail: 1.39, boss: 1.6, chase: 1.63, noon: 1.21, bike: 1.51, last: 1.68, dawn: 1.8, self: 1.46 };
 /* 자장가: 곡마다 '도'의 높이(MIDI). 단조 곡은 나란한 장조의 도를 쓴다. 다섯 음만 쓰므로 어디서 울려도 어울린다 */
 export const DO = { title: 72, bike: 72, last: 72, dawn: 72, self: 72, day: 72, glass: 72, gear: 72, dusk: 70, night: 67, nail: 77, boss: 70, chase: 74, noon: 75 };
 /* 곡 안에서 조가 바뀌면 자장가도 따라간다: [파일의 초, 도] */
 export const TURN = { nail: [[0, 72], [57.1, 75], [68.35, 66], [79.6, 74], [90.85, 70]] };
 export const PHRASE = [[4, 7, 9, 7, 4, 2], [4, 7, 9, 12, 9, 7], [12, 14, 16, 14, 12, 9], [4, 7, 9, 7, 4, 2]];
+/* 박자: 곡마다 [한 걸음(초), 첫 걸음의 자리(파일의 초), 한 마디의 걸음]. _dev/beat.js로 재었다 */
+export const BEAT = { day: [.27273, .392, 8], glass: [.34483, .004, 8], dusk: [.3, .444, 8], gear: [.35714, .041, 8], nail: [.35294, .055, 8], boss: [.3, .106, 8], chase: [.2, .03, 8], noon: [.375, .027, 8], self: [.32258, .077, 6] };
+/* 별이 쌓일수록 얹히는 오르골의 길(다섯 음). 둘째 줄은 그림자들이 잠든 동안 */
+const ARP = [0, 7, 9, 12, 14, 12, 9, 7], NAP = [4, 7, 9, 7, 4, 2];
 const FX = 'pin pin2 go go2 cut1 cut2 cut3 boom clang dawn hurt step1 step2 step3 jump land door shut bell tick latch gear zip slow shade radio talk slam wall star chain ui'.split(' ');
 export class Snd {
-  constructor(dir = 'snd/') { this.on = true; this.dir = dir; this.b = {}; this.vm = this.vs = 1; this.rate = 1; }
+  constructor(dir = 'snd/') { this.on = true; this.dir = dir; this.b = {}; this.vm = this.vs = 1; this.rate = 1; this.glow = 0; this.weak = this.nap = false; this.k = 0; }
   async buf(n) { if (this.b[n]) return this.b[n]; const r = await fetch(this.dir + n + '.aac'); if (!r.ok) throw new Error(n); return (this.b[n] = await this.c.decodeAudioData(await r.arrayBuffer())); }
   /** 배경음 바꾸기: 1.2초에 걸쳐 겹친다. 파일을 못 읽으면 합성 박자로 대신한다 */
   async music(n) {
     this.want = n; if (!this.c || this.cur === n) return; this.cur = n; const old = this.mu; this.mu = null; const t = this.c.currentTime; if (old) { old.g.gain.setTargetAtTime(0, t, .45); old.s.stop(t + 2.4); for (const k in this.b) if (k.startsWith('m_') && k !== 'm_' + n) delete this.b[k]; }
-    try { const b = await this.buf('m_' + n); if (this.cur !== n) return; this.synth = 0; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .4; s.loopEnd = LOOP[n]; g.gain.value = 0; g.gain.setTargetAtTime(LV[n] * .62, this.c.currentTime, .5); s.connect(g); g.connect(this.mf); s.start(0, .4); this.mu = { s, g, lv: LV[n] * .62, n, at: 0, t: this.c.currentTime, r: 1 }; this.mf.frequency.cancelScheduledValues(this.c.currentTime); this.mf.frequency.setTargetAtTime(18000, this.c.currentTime, .1); } catch { if (this.cur === n) this.synth = 1; }
+    try { const b = await this.buf('m_' + n); if (this.cur !== n) return; this.synth = 0; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .4; s.loopEnd = LOOP[n]; g.gain.value = 0; g.gain.setTargetAtTime(LV[n] * .62, this.c.currentTime, .5); s.connect(g); g.connect(this.mf); s.start(0, .4); this.mu = { s, g, lv: LV[n] * .62, n, at: 0, t: this.c.currentTime, r: 1 }; this.mf.frequency.cancelScheduledValues(this.c.currentTime); this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, .1); } catch { if (this.cur === n) this.synth = 1; }
   }
   /** 세상이 느려지면 배경음도 가라앉는다 */
   /** 곡이 지금 파일의 몇 초를 지나는가. 느려진 만큼도 센다 */
   pos(r) { const q = this.mu; if (!q || !this.c) return 0; const t = this.c.currentTime; q.at += (t - q.t) * q.r; q.t = t; if (r !== undefined) q.r = r; return .4 + q.at % (LOOP[q.n] - .4); }
   /** 지금 이 곡에서 자장가의 '도' */
   root() { const T = TURN[this.cur]; if (!T || this.mu?.n !== this.cur) return DO[this.cur] ?? 72; const p = this.pos(); let d = T[0][1]; for (const [s, v] of T) if (p >= s) d = v; return d; }
-  bend(on) { this.rate = on ? .72 : 1; if (!this.c) return; this.pos(this.rate); const t = this.c.currentTime; this.mf.frequency.setTargetAtTime(on ? 520 : 18000, t, .08); if (this.mu) this.mu.s.playbackRate.setTargetAtTime(on ? .72 : 1, t, .1); }
+  bend(on) { this.rate = on ? .72 : 1; if (!this.c) return; this.pos(this.rate); const t = this.c.currentTime; this.mf.frequency.setTargetAtTime(this.air(), t, .08); if (this.mu) this.mu.s.playbackRate.setTargetAtTime(on ? .72 : 1, t, .1); }
+  /** 배경음이 얼마나 트여 있나: 느려지면 잠기고, 그림자가 잠들면 멀어지고, 매듭이 하나 남으면 먹먹해진다 */
+  air() { return this.rate < 1 ? 520 : this.nap ? 950 : this.weak ? 2400 : 18000; }
+  /** 놀이의 형편: 켜진 별(0..6), 매듭이 하나 남았는가, 그림자들이 잠들었는가. 달라졌을 때만 손댄다 */
+  mood(glow, weak, nap) { this.glow = glow; if (weak === this.weak && nap === this.nap) return; this.weak = weak; this.nap = nap; if (this.c && this.mf) this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, nap ? .25 : .5); }
+  /** 다음 반걸음까지 남은 시간. 음을 여기에 맞추면 곡과 함께 울린다. 막 지났으면 바로 울린다 */
+  snap2() { const B = BEAT[this.cur]; if (!B || !this.mu || this.mu.n !== this.cur) return 0; const S = B[0] > .3 ? B[0] / 4 : B[0] / 2, u = (((this.pos() - B[1]) % S) + S) % S; return u < .03 ? 0 : (S - u) / this.mu.r; }
+  /** 별이 켜진 만큼 곡 위에 한 겹씩 얹는다: 하나 방울, 둘 심장, 셋 오르골, 넷 손뼉, 다섯 바닥 음 */
+  lay() {
+    const q = this.mu, B = q && BEAT[q.n], v = this.glow; if (!B || q.n !== this.cur || (!v && !this.weak && !this.nap)) { this.k = 0; return; } const p = this.pos(), S = B[0], n = B[2], r = q.r; let k = Math.max(this.k, Math.ceil((p - B[1]) / S)); if (k * S + B[1] > p + 3) k = Math.ceil((p - B[1]) / S);
+    for (; k * S + B[1] < p + .22 * r; k++) {
+      const at = Math.max(0, (k * S + B[1] - p) / r), i = k % n, h = n / 2; if (this.nap) { if (k % 2 === 0) { const s = NAP[(k / 2) % 6]; this.box(s, at, .075); this.box(s, at, .026, 12); } continue; }
+      if (this.weak && (i === 0 || i === 1)) this.tone(i ? 70 : 78, .16, i ? .2 : .34, 'sine', at, 42);
+      if (v > 0 && i % 2) this.hiss(.035, .07 + .012 * v, 6900, 1.3, at); if (v > 1 && i % h === 0) this.tone(96, .2, .2, 'sine', at, 44); if (v > 2) this.box(ARP[k % 8], at, .017 + .007 * (v - 2), 12); if (v > 3 && i % h === (n === 6 ? 2 : 2)) this.hiss(.09, .075, 1900, .8, at); if (v > 4 && i % h === 0) this.tone(440 * 2 ** ((this.root() - 24 - 69) / 12), S * 1.7, .12, 'triangle', at);
+    } this.k = k;
+  }
   /** 태엽이 풀리듯 멎는다. k: 1 그대로 .. 0 멈춤 */
   halt(k) { if (!this.c || !this.mu) return; this.pos(Math.max(.04, k)); const t = this.c.currentTime; this.mu.s.playbackRate.setTargetAtTime(Math.max(.04, k), t, .06); this.mu.g.gain.setTargetAtTime(this.mu.lv * Math.min(1, k * 2.2), t, .08); this.mf.frequency.setTargetAtTime(260 + 17700 * k * k, t, .08); if (this.wv) this.wv.gain.setTargetAtTime(.045 * k, t, .1); }
   /** 소리 크기 0..1: 배경음, 효과음 */
@@ -28,12 +48,12 @@ export class Snd {
   /** 오르골 한 음. semi: 도에서 몇 반음 위 */
   box(semi, at = 0, g = .2, up = 0) { const c = this.c; if (!c) return; const f = 440 * 2 ** ((this.root() + semi + up - 69) / 12) * this.rate, t = c.currentTime + at; for (const [r, a, d] of [[1, 1, 1.9], [2.003, .17, 1], [3.011, .26, .6], [5.93, .13, .26], [9.4, .06, .12]]) { if (f * r > 16000) continue; const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f * r; e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(g * a, t + .003); e.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(e); e.connect(this.m); e.connect(this.rv); o.start(t); o.stop(t + d + .05); } this.hiss(.012, g * .5, 5200, 1.2, at); }
   /** 새벽 놓기마다 자장가가 한 음씩 이어진다. 소절이 차면 한꺼번에 되돌아온다 */
-  song(ph, i, home) { const n = PHRASE[ph % 4]; this.box(n[i], 0, .3); this.box(n[i], 0, .1, -12); if (i === 5) n.forEach((s, k) => this.box(s, .34 + k * .085, .12, 12)); if (i === 5 && home) { this.box(0, 1.02, .26); this.box(0, 1.02, .12, -12); } }
+  song(ph, i, home) { const n = PHRASE[ph % 4], t = this.snap2(), S = (BEAT[this.cur]?.[0] || .34) / 4; this.box(n[i], t, .3); this.box(n[i], t, .1, -12); if (i === 5) n.forEach((s, k) => this.box(s, t + S * (4 + k), .12, 12)); if (i === 5 && home) { this.box(0, t + S * 12, .26); this.box(0, t + S * 12, .12, -12); } }
   fx(n, v = 1, rate = 1, len = 0) { const c = this.c, b = this.b['s_' + n]; if (!c || !b || !this.on) return; const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime; s.buffer = b; s.playbackRate.value = rate * (.96 + Math.random() * .08); g.gain.value = v; if (len) g.gain.setTargetAtTime(0, t + len, .05); s.connect(g); g.connect(this.m); s.start(); if (len) s.stop(t + len + .3); }
   start() {
     if (this.c) { this.c.resume(); if (this.want) this.music(this.want); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    const c = this.c = new A(), m = this.m = c.createGain(), o = this.out = c.createGain(); m.gain.value = this.vs; o.gain.value = this.on ? .5 : 0; const k = c.createDynamicsCompressor(); m.connect(o); o.connect(k); k.connect(c.destination); this.mb = c.createGain(); this.mb.gain.value = this.vm; this.mb.connect(o); { const L = c.sampleRate * 2.2 | 0, ir = c.createBuffer(2, L, c.sampleRate); for (let q = 0; q < 2; q++) { const d = ir.getChannelData(q); let y = 0; for (let i = 0; i < L; i++) { y += ((Math.random() * 2 - 1) - y) * (.55 - .4 * i / L); d[i] = y * Math.exp(-5.2 * i / L) * Math.min(1, i / 300); } } this.rv = c.createConvolver(); this.rv.buffer = ir; const w = c.createGain(); w.gain.value = .55; this.rv.connect(w); w.connect(m); } this.mf = c.createBiquadFilter(); this.mf.type = 'lowpass'; this.mf.frequency.value = 18000; this.mf.connect(this.mb); for (const n of FX) this.buf('s_' + n).catch(() => {}); if (this.want) { const w = this.want; this.cur = null; setTimeout(() => this.music(w), 0); }
+    const c = this.c = new A(), m = this.m = c.createGain(), o = this.out = c.createGain(); m.gain.value = this.vs; o.gain.value = this.on ? .5 : 0; const k = c.createDynamicsCompressor(); m.connect(o); o.connect(k); k.connect(c.destination); this.mb = c.createGain(); this.mb.gain.value = this.vm; this.mb.connect(o); { const L = c.sampleRate * 2.2 | 0, ir = c.createBuffer(2, L, c.sampleRate); for (let q = 0; q < 2; q++) { const d = ir.getChannelData(q); let y = 0; for (let i = 0; i < L; i++) { y += ((Math.random() * 2 - 1) - y) * (.55 - .4 * i / L); d[i] = y * Math.exp(-5.2 * i / L) * Math.min(1, i / 300); } } this.rv = c.createConvolver(); this.rv.buffer = ir; const w = c.createGain(); w.gain.value = .55; this.rv.connect(w); w.connect(m); } this.mf = c.createBiquadFilter(); this.mf.type = 'lowpass'; this.mf.frequency.value = 18000; this.mf.connect(this.mb); for (const n of FX) this.buf('s_' + n).catch(() => {}); if (this.want) { this.cur = null; setTimeout(() => this.music(this.want), 0); }
     const b = this.nb = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.w = c.createOscillator(); this.w.type = 'triangle'; this.wg = c.createGain(); this.wg.gain.value = 0; this.w.connect(this.wg); this.wg.connect(m); this.w.start();
     this.w2 = c.createOscillator(); this.w2.type = 'sawtooth'; this.wf = c.createBiquadFilter(); this.wf.type = 'lowpass'; this.wf.frequency.value = 900; this.w2.connect(this.wf); this.wf.connect(this.wg); this.w2.start();
@@ -44,7 +64,7 @@ export class Snd {
   line(v, ten) { if (!this.c) return; const t = this.c.currentTime, f = 90 + v * .62; this.w.frequency.setTargetAtTime(f, t, .03); this.w2.frequency.setTargetAtTime(f * 1.5, t, .03); this.wg.gain.setTargetAtTime(ten >= .72 || !v ? 0 : .02 + ten * .09, t, .012); }
   pin() { this.fx('pin', .55, 1.25); this.tone(1900, .06, .16, 'square', 0, 900); this.tone(320, .1, .3, 'sine', 0, 120); this.hiss(.05, .3, 3200, 1); }
   go(v) { this.fx('go', .9, .8 + v / 2400); this.fx('chain', .25, 1.5); this.hiss(.28, .25 + v / 2600, 500, .8, 0, 2600); }
-  hit(k, late) { setTimeout(() => { this.fx(k > 2 ? 'cut3' : k ? 'cut2' : 'cut1', .9, 1 + k * .05); this.fx('boom', .5, 1.3); }, (late || 0) * 1000); this.tone(170 + k * 40, .34, .95, 'sine', late, 38); this.hiss(.13, .7, 1500, .6, late); for (const q of [1, 2.41, 3.9]) this.tone(330 * q, .5, .1 / q, 'triangle', late); }
+  hit(k, late) { setTimeout(() => { this.fx(k > 2 ? 'cut3' : k ? 'cut2' : 'cut1', .9, 1 + k * .05); this.fx('boom', .5, 1.3); }, (late || 0) * 1000); this.tone(170 + k * 40, .34, .95, 'sine', late, 38); this.hiss(.13, .7, 1500, .6, late); { const f = 440 * 2 ** ((this.root() - 12 + [0, 4, 7, 9, 12, 16][k % 6] - 69) / 12); for (const [q, a] of [[1, .11], [2, .05], [3, .03]]) this.tone(f * q, .55, a, 'triangle', late); } }
   dawn() { this.fx('dawn', .34, 1.2); }
   snap() { this.hiss(.3, .7, 2400, .7, 0, 300); this.tone(240, .3, .3, 'sawtooth', 0, 60); }
   beat() { this.tone(82, .16, .5, 'sine', 0, 46); }
@@ -59,7 +79,7 @@ export class Snd {
     const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
   }
   tick() {
-    const c = this.c; if (!c || c.state !== 'running' || !this.synth) return; if (this.next < c.currentTime) this.next = c.currentTime + .05; const S = 60 / 132 / 4;
+    const c = this.c; if (!c || c.state !== 'running') return; this.lay(); if (!this.synth) return; if (this.next < c.currentTime) this.next = c.currentTime + .05; const S = 60 / 132 / 4;
     while (this.next < c.currentTime + .2) {
       const at = this.next - c.currentTime, q = this.step % 16, bar = Math.floor(this.step / 16) % 4, r = [73.4, 73.4, 58.3, 65.4][bar], hot = this.hot || 0;
       if (this.id === 'day' || this.id === 'dusk' || this.id === 'boss') {
