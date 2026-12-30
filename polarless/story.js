@@ -1,14 +1,15 @@
 // 첫 장면: 열두 해 전 저녁. 직접 달리고, 직접 못을 박고, 놓을 수 없게 된다
 import * as K from './art/kit.js';
 import * as M from './art/people.js';
+import { logGo, logEnd } from './log.js';
 const { clamp, hash1 } = K, TAU = Math.PI * 2, DT = 1 / 60, { sin, cos } = Math;
 const HOLD = 4.4, EDGE = 2560;
 const ROOF = () => ({ i: -1, ch: 2, name: '', pro: 1, place: 'dusk', W: 3020, H: 360, base: 290, start: 90, foes: [], objs: [], solids: [[-60, 560, 290, 0], [630, 1010, 290, 0], [1010, 1190, 256, 0], [1270, 1700, 290, 0], [1780, 3080, 290, 0]] });
 export async function startPro(G) {
   if (G.busy) return; G.busy = 1; G.sc = 'wait'; G.fadeTo('#0b0712', 1, 0.6); await new Promise((f) => setTimeout(f, 700)); G.bake(ROOF()); G.old = 1; G.lock = [0, EDGE + 400]; G.resetP(90, 290); G.safe = [90, 290]; G.cam.x = 0; G.cam.y = G.gy(); G.snd.scene('dusk'); G.snd.music('title');
-  G.q = { t: 0, clk: 0, k: 1, ph: 0, hold: 0, sx: 250, sy: 62, fx: 0, fy: 0, birds: Array.from({ length: 17 }, (_, i) => ({ x: 260 + 150 * i + 60 * hash1(i, 2), y: 70 + 80 * hash1(i, 3), s: 16 + 12 * hash1(i, 4) })), bits: [], tr: [] }; G.busy = 0; G.sc = 'pro'; G.host.classList.add('on', 'pro'); G.corner.firstChild.textContent = '건너뛰기'; G.fadeTo('#0b0712', 0, 1.4); G.say('열두 해 전, 저녁', 0, 3.2, 1); G.hint(G.touch ? '아래 단추로 달리고 뛴다' : 'A · D 로 달리고, 스페이스로 뛴다'); G.cv.focus({ preventScroll: true });
+  G.q = { t: 0, clk: 0, k: 1, ph: 0, hold: 0, sx: 250, sy: 62, fx: 0, fy: 0, birds: Array.from({ length: 17 }, (_, i) => ({ x: 260 + 150 * i + 60 * hash1(i, 2), y: 70 + 80 * hash1(i, 3), s: 16 + 12 * hash1(i, 4) })), bits: [], tr: [] }; G.busy = 0; G.sc = 'pro'; logGo(G, '첫 장면', -1); G.host.classList.add('on', 'pro'); G.corner.firstChild.textContent = '건너뛰기'; G.fadeTo('#0b0712', 0, 1.4); G.say('열두 해 전, 저녁', 0, 3.2, 1); G.hint(G.touch ? '아래 단추로 달리고 뛴다' : 'A · D 로 달리고, 스페이스로 뛴다'); G.cv.focus({ preventScroll: true });
 }
-export function endPro(G) { if (G.sc !== 'pro') return; G.sc = 'wait'; G.hint(''); G.say(''); G.corner.firstChild.textContent = '메뉴'; G.host.classList.remove('still', 'pro'); G.snd.line(0, 0); G.fadeTo('#0b0712', 1, 1.2); setTimeout(() => { G.old = 0; G.q = null; G.sc = 'card'; G.fadeTo('#0b0712', 0, 0.3); G.go(0, { card: 1, pro: 1 }); }, 1300); }
+export function endPro(G) { if (G.sc !== 'pro') return; logEnd(G); G.sc = 'wait'; G.hint(''); G.say(''); G.corner.firstChild.textContent = '메뉴'; G.host.classList.remove('still', 'pro'); G.snd.line(0, 0); G.fadeTo('#0b0712', 1, 1.2); setTimeout(() => { G.old = 0; G.q = null; G.sc = 'card'; G.fadeTo('#0b0712', 0, 0.3); G.go(0, { card: 1, pro: 1 }); }, 1300); }
 export function stepPro(G) {
   const q = G.q, p = G.p, once = (k, c, f) => { if (c && !q[k]) { q[k] = 1; f(); } }, down = G.mouse.down || G.key.pin; q.t += DT; q.clk += DT * q.k;
   if (q.ph >= 2 && p.x > EDGE - 40) { G.key.l = G.key.r = 0; G.key.j = 0; } if (q.ph < 3 || !p.on) { G.solids = G.S.solids; G.stepP(); } else p.vx = 0; p.n = 2; if (p.y > 420) { const [x, y] = G.safe; G.resetP(x, y); G.old = 1; G.fadeTo('#0b0712', 1, 0); setTimeout(() => G.fadeTo('#0b0712', 0, .35), 140); G.hint(G.touch ? '오른쪽 단추로 뛰어 건넌다' : '스페이스로 뛰어 건넌다'); G.hintT = 3; }
