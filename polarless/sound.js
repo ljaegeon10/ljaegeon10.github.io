@@ -17,7 +17,7 @@ export class Snd {
   async buf(n) { if (this.b[n]) return this.b[n]; const r = await fetch(this.dir + n + '.aac'); if (!r.ok) throw new Error(n); return (this.b[n] = await this.c.decodeAudioData(await r.arrayBuffer())); }
   /** 배경음 바꾸기: 1.2초에 걸쳐 겹친다. 파일을 못 읽으면 합성 박자로 대신한다 */
   async music(n) {
-    this.want = n; if (!this.c || this.cur === n) return; this.cur = n; const old = this.mu; this.mu = null; const t = this.c.currentTime; if (old) { old.g.gain.setTargetAtTime(0, t, .45); old.s.stop(t + 2.4); for (const k in this.b) if (k.startsWith('m_') && k !== 'm_' + n) delete this.b[k]; }
+    this.want = n; if (!this.c || this.cur === n) return; this.cur = n; const old = this.mu; this.mu = null; const t = this.c.currentTime; if (old) { old.g.gain.setTargetAtTime(0, t, .45); old.s.stop(t + 2.4); for (const k in this.b) if (k.startsWith('m_') && k !== 'm_' + n) delete this.b[k]; } if (!n) { this.synth = 0; return; }
     try { const b = await this.buf('m_' + n); if (this.cur !== n) return; this.synth = 0; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .4; s.loopEnd = LOOP[n]; g.gain.value = 0; g.gain.setTargetAtTime(LV[n] * .62, this.c.currentTime, .5); s.connect(g); g.connect(this.mf); s.start(0, .4); this.mu = { s, g, lv: LV[n] * .62, n, at: 0, t: this.c.currentTime, r: 1 }; this.mf.frequency.cancelScheduledValues(this.c.currentTime); this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, .1); } catch { if (this.cur === n) this.synth = 1; }
   }
   /** 세상이 느려지면 배경음도 가라앉는다 */
