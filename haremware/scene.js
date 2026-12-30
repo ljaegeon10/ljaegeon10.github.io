@@ -28,7 +28,7 @@ function step() {
   const t = performance.now(); while (wait.length && performance.now() - t < 14) { const [p, cb, here] = wait.pop(); if (here && !here.isConnected) continue; if (!pics.has(p.id)) pics.set(p.id, draw(p)); cb(pics.get(p.id)); }
   if (wait.length) setTimeout(step, 16); else busy = false;
 }
-const VIEW = { cpu: [-0.3, 1, 0.75], ram: [-1, 0.32, 0.25], board: [-0.18, 1, 0.62], gpu: [0.42, 0.42, 1], server: [0.42, 0.42, 1], cooler: [0.5, 0.5, 1], psu: [0.6, 0.6, 1], carrier: [0.2, 1, 0.5] };
+const VIEW = { cpu: [-0.3, 1, 0.75], ram: [-1, 0.32, 0.25], board: [-0.18, 1, 0.62], gpu: [0.42, 0.42, 1], server: [0.42, 0.42, 1], cooler: [0.5, 0.5, 1], psu: [0.6, 0.6, 1], carrier: [0.2, 1, 0.5], ssd: [-0.3, 1, 0.8], hdd: [-0.45, 1, 0.8] };
 function draw(p) {
   const W = 288, H = 216;
   /* a small picture needs no finer print */ if (!shot) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; const s = new THREE.Scene(); lit(s, r, 0.6); shot = { r, s, aim: lamps(s, r, 20), cam: new THREE.PerspectiveCamera(24, W / H, 0.1, 800) }; }
@@ -40,6 +40,8 @@ function draw(p) {
 }
 
 /* ================================================================ the bench */
+const blown = (b) => b.gpu.some((it) => P(it).kind === 'server' && P(it).watts > 100);   // cards that need the desk fan
+const rackOf = (b) => (b.carrier || blown(b) ? [-26.5, -3.2, 4] : [29.5, -3.2, 11.5]);   // the top bay of the drive rack: by the board's ports, unless something else stands there
 export class Bench {
   constructor(canvas, { onPick = () => {} } = {}) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -75,7 +77,8 @@ export class Bench {
     const L = boardLayout(bd), ox = -L.W / 2 - 1, oz = -L.D / 2, at = (x, y, z) => [ox + x, y, oz + z]; out.set('board', { p: bd, at: at(0, 0, 0), from: [0, 26, 0] });
     if (b.cpu) { out.set('cpu', { p: P(b.cpu), at: at(L.cpu[0], 0.22, L.cpu[1]), from: [0, 18, 0] }); if (b.cooler) out.set('cooler', { p: P(b.cooler), at: at(L.cpu[0], 0.66, L.cpu[1]), from: [0, 24, 0] }); }
     b.ram.forEach((it, i) => L.order[i]?.forEach((s, k) => out.set(`ram${i}${k ? 'b' : ''}`, { p: P(it), at: at(L.dimms[s][0], 0.42, L.dimms[s][1]), from: [0, 15, 0], late: k * 0.35 })));
-    const S = slotsOf(b).at; b.gpu.forEach((it, i) => { const s = L.slots[S[i]]; if (s) out.set('gpu' + i, { p: P(it), at: at(s[0] - 5.4, 1.05, s[1] - 0.1), from: [0, 20, 0] }); });
+    const RACK = rackOf(b), S = slotsOf(b).at; b.gpu.forEach((it, i) => { const s = L.slots[S[i]]; if (s) out.set('gpu' + i, { p: P(it), at: at(s[0] - 5.4, 1.05, s[1] - 0.1), from: [0, 20, 0] }); });
+    let m = 0, n = 0; b.disk.forEach((it, i) => { const p = P(it); if (p.form === 'm2') { const s = L.m2[m++]; if (s) out.set('disk' + i, { p, at: at(s[0], 0.24, s[1]), from: [0, 14, 0] }); } else out.set('disk' + i, { p, at: [RACK[0], RACK[1] - 3.4 * n++, RACK[2]], from: [0, 0, 30] }); });
     if (b.carrier) { const cx = 24, cz = -22; out.set('carrier', { p: P(b.carrier), at: [cx, 0, cz], from: [30, 10, 0] }); b.mods.forEach((it, i) => { const [x, z] = CARRIER_SIZE.at[i]; out.set('mod' + i, { p: P(it), at: [cx + x, 0.4, cz + z], from: [0, 24, 0], opts: { sink: true } }); }); }
     return out;
   }
@@ -97,8 +100,16 @@ export class Bench {
       wire([[px, -6, pz], [2, -6, -24], [ox + 6, 3, -22.5], [ox + 5.4, 3.4, oz + 0.8], [ox + 5.4, 1, oz + 0.75]], 0.42);
       b.gpu.forEach((it, i) => { const p = P(it), s = this.places(b).get('gpu' + i); if (!s || p.watts <= 80) return; const [x, y, z] = s.at, H = /blackwell$/.test(p.look) ? 13.7 : p.len > 30 && p.kind === 'gpu' && p.fe ? 13.4 : 11, qx = x + p.len * (p.year >= 2020 ? 0.62 : 0.88); wire([[px + 4, -6, pz], [23, -5, z + 6], [24, 8, z + 4], [qx + 2, y + H + 5, z + 2], [qx, y + H + 0.2, z + 1.4]], 0.45); });
     }
+    const sata = b.disk.filter((it) => P(it).form === 'sata');
+    if (sata.length) {   // the rack, and for each drive a flat red cable to the board and power from the supply
+      const al = mat('#7f848d', 0.9, 0.4), g = new THREE.Group(), [x, top, z] = rackOf(b), near = x > 0; for (const s of [-1, 1]) { for (const t of [-1, 1]) box(0.7, 14.2, 0.7, al, x + s * 6, -14, z + t * 6.6, g); for (let i = 0; i < 4; i++) box(1.5, 0.16, 13.6, al, x + s * 5.2, top - 0.2 - 3.4 * i, z, g); } for (const t of [-1, 1]) box(12.7, 0.5, 0.7, al, x, -0.3, z + t * 6.6, g); this.cables.add(g);
+      if (bd) { const L = boardLayout(bd), ox = -L.W / 2 - 1, oz = -L.D / 2, k = bd.cls === 'Z' || bd.cls === 'E' ? 4 : 2; sata.forEach((it, i) => { const y = top - 3.4 * i, back = z - (P(it).kind === 'hdd' ? 7.6 : 5.2), e = oz + L.D - 11.5 + (i % k) * 1.65, o = i * 0.5;
+        const plug = [[ox + L.W + 1, 1.5 + o * 0.5, e], [ox + L.W - 0.5, 0.7, e]];
+        wire(near ? [[x - 2, y + 0.5, back], [x - 2.4, y + 0.6, back - 2.6 - o], [21.4 - o, -1.5, e - 1.5], [18.6 + o, 2, e], ...plug] : [[x - 2, y + 0.5, back], [x + 1, y + 0.3, back - 3], [-19, -8 - o, back - 4], [4, -9 - o, -13], [19 + o, -7, e - 3], [19.4 + o, 1.6, e], ...plug], 0.2, '#b23a34');
+        if (psu) wire(near ? [[x + 0.6, y + 0.5, back], [x + 1.4, y, back - 2.4], [22, -10 + o, back - 5], [12, -7, -3], [9, -6, -1]] : [[x + 0.6, y + 0.5, back], [x + 3, y, back - 2], [-14, -10 + o, back - 1], [2, -8, -2], [6, -6, -1]], 0.24); }); }
+    }
     if (b.carrier) { const al = mat('#7f848d', 0.9, 0.4), g = new THREE.Group(); for (const x of [25, 50]) for (const z of [-21, 21]) box(1.4, 13.6, 1.4, al, x, -14, z, g); for (const z of [-21, 21]) box(25, 1.2, 1.2, al, 37.5, -1.6, z, g); this.cables.add(g); if (bd) for (let i = 0; i < 4; i++) wire([[14, -2.4, 4 + i * 1.3], [19, -4, 4 + i * 1.3], [25, -2, 2 + i * 1.3], [27, 0.6, 1 + i * 1.3]], 0.36, '#2b5f8f'); }
-    if (bd && b.gpu.some((it) => P(it).kind === 'server' && P(it).watts > 100)) { const g = new THREE.Group(), f = fan(6.4, { blades: 5, color: '#dfe6ea', ring: true, hub: 0.24 }); f.rotation.y = -Math.PI / 2; g.add(f); box(1, 14, 1, mat('#dfe6ea', 0.1, 0.5), 1.2, -20, 0, g); box(8, 0.8, 8, mat('#dfe6ea', 0.1, 0.5), 1.2, -21, 0, g); g.position.set(31, 7, 6); if (b.carrier) g.position.set(62, 7, 0); this.cables.add(g); }
+    if (bd && blown(b)) { const g = new THREE.Group(), f = fan(6.4, { blades: 5, color: '#dfe6ea', ring: true, hub: 0.24 }); f.rotation.y = -Math.PI / 2; g.add(f); box(1, 14, 1, mat('#dfe6ea', 0.1, 0.5), 1.2, -20, 0, g); box(8, 0.8, 8, mat('#dfe6ea', 0.1, 0.5), 1.2, -21, 0, g); g.position.set(31, 7, 6); if (b.carrier) g.position.set(62, 7, 0); this.cables.add(g); }
   }
   power(on) { this.on = on; this.scene.traverse((o) => { if (o.userData.led || o.userData.code) { if (!o.userData.mine) { o.material = o.material.clone(); o.userData.mine = true; if (o.userData.code) o.material.emissive.set('#ff3b30'); o.userData.full = o.userData.code ? 1.6 : o.material.emissiveIntensity * 1.4; } o.material.emissiveIntensity = on ? o.userData.full : 0; } }); this.dirty = true; }
 }

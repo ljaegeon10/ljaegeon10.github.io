@@ -188,9 +188,11 @@ X670E|2022|AM5|Z|5|5|z4,z5|2
 B850|2025|AM5|B|5|5|z4,z5|1
 X870E|2024|AM5|Z|5|5|z4,z5|3
 TRX50|2023|sTR5|E|5|5|z4,z5|3`;
+// M.2 places by year and class: none before 2014. LGA1700 keeps its Gen5 lanes for the graphics card
+const m2Of = (y, c) => (y < 2014 || (y === 2014 && c === 'B') ? 0 : c === 'H' || y === 2014 ? 1 : c === 'Z' && y >= 2019 ? 3 : 2), m2Gen = (p, c, s, name) => (name === 'Z97' ? 2 : s === '1700' || c === 'H' ? Math.min(p, 4) : p);
 const CLASS = { H: { dimms: 2, x16: 1, vrm: 95 }, B: { dimms: 4, x16: 2, vrm: 185 }, Z: { dimms: 4, x16: 3, vrm: 400 }, E: { dimms: 8, x16: 4, vrm: 450 } };
 for (const [name, year, socket, cls, ddr, pcie, gens, rar] of rows(BOARDS)) {
-  add('board', { name, year: +year, socket, cls, ddr: +ddr, pcie: +pcie, gens: gens.split(','), rar: +rar, ...CLASS[cls], dimms: name === 'X58' ? 6 : CLASS[cls].dimms, brand: /^(A|AM|TR|sTR)/.test(socket) ? 'AMD' : 'Intel' });
+  add('board', { name, year: +year, socket, cls, ddr: +ddr, pcie: +pcie, gens: gens.split(','), rar: +rar, ...CLASS[cls], dimms: name === 'X58' ? 6 : CLASS[cls].dimms, m2: m2Of(+year, cls), m2gen: m2Gen(+pcie, cls, socket, name), sata: +year < 2005 ? 1 : +year < 2011 || name === 'H61' ? 2 : 3, brand: /^(A|AM|TR|sTR)/.test(socket) ? 'AMD' : 'Intel' });
 }
 
 /* ---------- GeForce: name | year | Time Spy | watts | VRAM GB | bandwidth GB/s | PCIe | look | length cm | slots | rarity
@@ -345,6 +347,49 @@ DDR5-6400 32GB x2|5|6400|64|8|2024|2
 DDR5-8000 24GB x2|5|8000|48|8|2024|3
 DDR5-9000 CUDIMM 24GB x2|5|9000|48|8|2025|4`)) add('ram', { name, ddr: +ddr, mts: +mts, gb: +gb, chips: +chips, year: +year, rar: +rar });
 
+/* ---------- SSDs: name | year | form (sata or m2) | PCIe generation | MB/s in one long read | MB/s in small scattered reads | TB | watts | look | rarity */
+for (const [name, year, form, gen, seq, rnd, tb, watts, look, rar] of rows(`
+X25-M 80GB|2008|sata|0|250|20|.08|3|alu|1
+SSD 830 256GB|2011|sata|0|520|22|.256|4|black|0
+840 EVO 250GB|2013|sata|0|540|32|.25|4|grey|0
+850 EVO 500GB|2014|sata|0|540|38|.5|4|black|0
+A400 240GB|2017|sata|0|500|24|.24|2|grey|0
+MX500 1TB|2017|sata|0|560|36|1|4|alu|1
+870 EVO 2TB|2021|sata|0|560|42|2|4|black|1
+870 QVO 8TB|2020|sata|0|560|38|8|5|grey|2
+950 PRO 512GB|2015|m2|3|2500|50|.512|6|black|1
+960 EVO 500GB|2016|m2|3|3200|52|.5|6|black|0
+660p 1TB|2018|m2|3|1800|50|1|4|green|0
+970 EVO Plus 1TB|2019|m2|3|3500|60|1|6|black|1
+WD Blue SN550 1TB|2019|m2|3|2400|45|1|4|blue|0
+980 PRO 1TB|2020|m2|4|7000|75|1|7|black|1
+P3 Plus 2TB|2022|m2|4|5000|58|2|6|black|1
+Platinum P41 2TB|2022|m2|4|7000|88|2|7|gold|2
+WD_BLACK SN850X 2TB|2022|m2|4|7300|88|2|8|black|2
+990 PRO 2TB|2022|m2|4|7450|90|2|8|black|2
+T700 2TB|2023|m2|5|12400|88|2|11|sink|3
+T705 2TB|2024|m2|5|14500|95|2|12|sink|3
+9100 PRO 8TB|2025|m2|5|14800|95|8|9|sink|4
+Optane 905P 380GB|2018|m2|3|2600|230|.38|8|optane|4`)) add('ssd', { name, year: +year, form, pcie: +gen, seq: +seq, rnd: +rnd, tb: +tb, watts: +watts, look, rar: +rar });
+
+/* ---------- hard drives, all of them SATA: name | year | rpm | MB/s | MB/s in small scattered reads | TB | watts | look | rarity */
+for (const [name, year, rpm, seq, rnd, tb, watts, look, rar] of rows(`
+Raptor X 150GB|2006|10000|85|.9|.15|10|window|2
+Barracuda 7200.10 320GB|2006|7200|78|.5|.32|12|sea|0
+Caviar Blue 500GB|2008|7200|110|.5|.5|8|blue|0
+Caviar Green 2TB|2009|5400|100|.4|2|6|green|0
+Caviar Black 2TB|2009|7200|138|.6|2|10|black|1
+VelociRaptor 1TB|2012|10000|200|1|1|6|sink|3
+WD Blue 1TB|2012|7200|150|.5|1|7|blue|0
+WD Red 4TB|2013|5400|150|.5|4|5|red|1
+BarraCuda 2TB|2016|7200|220|.6|2|5|sea|0
+Ultrastar He8 8TB|2014|7200|205|.7|8|7|helium|2
+IronWolf 8TB|2017|7200|210|.7|8|9|wolf|1
+Exos X16 16TB|2019|7200|261|.7|16|10|exos|2
+Exos X20 20TB|2021|7200|285|.7|20|9|exos|2
+Exos 2X18 18TB|2022|7200|554|1.3|18|13|dual|3
+Exos M 30TB|2025|7200|275|.7|30|10|exos|4`)) add('hdd', { name, year: +year, form: 'sata', rpm: +rpm, seq: +seq, rnd: +rnd, tb: +tb, watts: +watts, look, rar: +rar });
+
 /* ---------- coolers: name | watts it can carry off | look | fits the workstation sockets | rarity */
 for (const [name, cap, look, big, rar] of rows(`
 Intel 기본 쿨러|75|stock||0
@@ -372,8 +417,8 @@ for (const [name, watts, eff, srv, rar] of rows(`
 
 export const byId = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 export const KINDS = {
-  cpu: 'CPU', board: '메인보드', ram: '램', gpu: '그래픽카드', server: '서버 GPU', cooler: '쿨러', psu: '파워', carrier: 'GPU 보드',
+  cpu: 'CPU', board: '메인보드', ram: '램', gpu: '그래픽카드', server: '서버 GPU', ssd: 'SSD', hdd: 'HDD', cooler: '쿨러', psu: '파워', carrier: 'GPU 보드',
 };
 export const SOCKET_NAME = (s) => (s === '1151v2' ? 'LGA1151 v2' : /^\d/.test(s) ? 'LGA' + s : s);
 // the parts of the first build: all of them fit each other
-export const STARTER = ['cpu:core-i3-2100', 'board:h61', 'ram:ddr3-1333-2gb-x2', 'gpu:gtx-750-ti', 'cooler:intel-기본-쿨러', 'psu:400w-정격'];
+export const STARTER = ['cpu:core-i3-2100', 'board:h61', 'ram:ddr3-1333-2gb-x2', 'gpu:gtx-750-ti', 'hdd:caviar-blue-500gb', 'cooler:intel-기본-쿨러', 'psu:400w-정격'];

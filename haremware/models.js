@@ -185,7 +185,9 @@ export function boardLayout(p) {
   const slots = []; for (let i = 0; i < p.x16; i++) slots.push([5.1, (small ? 17.4 : 17.2) + i * (E ? 4.05 : p.cls === 'Z' ? 4.06 : 6.1)]);
   // which pair a kit takes first: with four slots, the 2nd and 4th from the CPU
   const order = n === 2 ? [[0, 1]] : n === 4 ? [[1, 3], [0, 2]] : n === 6 ? [[0, 3], [1, 4], [2, 5]] : [[0, 7], [2, 5], [1, 6], [3, 4]];
-  return { W, D, cpu: [cx, cz], dimms, slots, order, pack: 0.35 };
+  // M.2: the first between the CPU and the graphics card, the others between the slots. x: the connector's end
+  const m2 = (E ? [19.25, 23.3] : [small ? 15 : 14.9, 19.25, 23.31]).slice(0, p.m2).map((z) => [5.2, z]);
+  return { W, D, cpu: [cx, cz], dimms, slots, order, m2, pack: 0.35 };
 }
 export function boardModel(p, o = {}) {
   const g = new THREE.Group(), L = boardLayout(p), { W, D } = L, [cx, cz] = L.cpu, S = CPU_SHAPE[p.socket], col = PCB(p), acc = mat(ACCENT[p.socket], 0.5, 0.42), modern = p.year >= 2017, big = p.cls === 'Z' || p.cls === 'E';
@@ -249,9 +251,12 @@ export function boardModel(p, o = {}) {
   // PCIe: steel-clad x16 slots on the good boards, x1 between them, M.2 with shields once there was M.2
   L.slots.forEach(([x, sz], i) => {
     const steel = big && p.year >= 2015; box(8.9, 1.1, 0.74, steel ? STEEL() : mat(p.year < 2013 ? (i ? '#e6e8ec' : '#3f7be0') : '#141518', 0, 0.55), x + 4.45, 0, sz, g); box(8.5, 0.04, 0.2, mat('#050506'), x + 4.45, 1.09, sz, g); box(0.5, 1.2, 0.8, mat('#1c1d20'), x + 9.1, 0, sz, g);
+    if (L.m2.some(([, z]) => Math.abs(z - sz - 2.05) < 1)) return;
     if (p.year < 2016) box(2.5, 1.1, 0.74, mat(p.year < 2009 ? '#e6e8ec' : '#141518', 0, 0.55), x + 1.25, 0, sz + 2.03, g);
     else if (p.cls !== 'H') { const m = big ? mat('#2d3037', 0.75, 0.4) : mat('#1f7a4a', 0.1, 0.5); if (sz + 3.2 < D) { box(9.4, big ? 0.7 : 0.25, 2.0, m, x + 5.2, 0, sz + 2.05, g); if (big) for (let k = 0; k < 3; k++) box(9.4, 0.06, 0.06, acc, x + 5.2, 0.68, sz + 1.5 + k * 0.5, g); } }
   });
+
+  for (const [x, z] of L.m2) { box(8.7, 0.07, 2.3, mat(big ? '#2d3037' : '#0d0e11', big ? 0.7 : 0.1, 0.5), x + 4.3, 0, z, g); box(0.75, 0.42, 2.2, mat('#141518', 0, 0.55), x + 0.1, 0, z, g); cyl(0.26, 0.24, STEEL(), x + 8.35, 0, z, g); }
 
   // chipset: a bare little block, or a wide plate with the accent across it
   const px = W - 5.2, pz = D - (p.cls === 'H' ? 3.2 : 8.2);
@@ -471,6 +476,47 @@ export function psuModel(p) {
   return g;
 }
 
+/* ================================================================ drives */
+const LABEL = { sea: ['#f1f3f2', '#1d7f4d'], blue: ['#e9eef4', '#1f63b5'], green: ['#eef3ea', '#4f9a35'], black: ['#17181b', '#c9ccd1'], red: ['#f4eeee', '#c33232'], wolf: ['#f3f1ee', '#b3312d'], helium: ['#eceef1', '#5b6472'], exos: ['#f2f4f5', '#0f8a72'], dual: ['#1a1d22', '#35c2a1'], grey: ['#5d626b', '#e9ebee'], alu: ['#c6cad0', '#2f5f93'] };
+const sticker = (p, w, h, [bg, ink], small) => painted(w, h, (c) => {   // name, size, and a bar code nobody reads
+  c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = ink; const cap = p.name.match(/\S+$/)[0], name = p.name.replace(/ \S+$/, '');
+  if (small) { c.font = `800 ${h * 0.36}px ${F}`; c.fillText(name, h * 0.16, h * 0.44, w * 0.66); c.font = `600 ${h * 0.24}px ${F}`; c.fillText(cap, h * 0.16, h * 0.82); for (let i = 0; i < 26; i++) if ((i * 7) % 5) c.fillRect(w * 0.74 + i * w * 0.009, h * 0.2, w * 0.005, h * 0.6); return; }
+  c.fillRect(0, 0, w, h * 0.09); c.font = `800 ${w * 0.115}px ${F}`; c.fillText(name, w * 0.06, h * 0.25, w * 0.88); c.font = `800 ${w * 0.2}px ${F}`; c.fillText(cap, w * 0.06, h * 0.47, w * 0.88);
+  c.font = `600 ${w * 0.055}px ${F}`; if (p.rpm) c.fillText(`${p.rpm} RPM   SATA`, w * 0.06, h * 0.57); for (let i = 0; i < 60; i++) if ((i * 7) % 5) c.fillRect(w * 0.06 + i * w * 0.0115, h * 0.66, w * (i % 3 ? 0.004 : 0.008), h * 0.12); for (let i = 0; i < 4; i++) c.fillRect(w * 0.06, h * (0.83 + i * 0.035), w * (0.8 - i * 0.13), h * 0.01);
+}, { roughness: 0.45, metalness: 0.1 });
+const plug = (g, z, y) => { box(4.1, 0.55, 0.7, mat('#101114', 0, 0.6), -1.2, y, z, g); box(3.6, 0.1, 0.5, GOLD(), -1.2, y + 0.22, z - 0.12, g); };
+/** M.2: the connector at x = 0, lying along x. SATA: the middle at 0,0, the plug at the back */
+export function ssdModel(p) {
+  const g = new THREE.Group();
+  if (p.form === 'sata') {
+    const c = { black: '#1b1c20', grey: '#4a4e56', alu: '#b4b8be' }[p.look]; box(7, 0.7, 10, mat(c, 0.75, 0.42), 0, 0, 0, g); box(6.7, 0.04, 9.7, mat(c, 0.6, 0.5), 0, 0.69, 0, g);
+    const l = decal(6, 8.6, sticker(p, 420, 602, LABEL[p.look]), 0, 0.745, 0.2, g); l.receiveShadow = true; plug(g, -4.8, 0.08); for (const x of [-3.2, 3.2]) for (const z of [-4.6, 4.6]) cyl(0.17, 0.02, STEEL(), x, 0.72, z, g); return g;
+  }
+  const pcb = { green: '#1f6b3b', blue: '#1c4f9c', optane: '#1b4f9a' }[p.look] || '#15171b', chip = mat('#101114', 0.15, 0.4);
+  box(8, 0.09, 2.2, mat(pcb, 0.1, 0.5), 4.3, 0, 0, g); many(boxGeo, GOLD(), Array.from({ length: 30 }, (_, i) => [0.42, 0.095, -0.95 + i * 0.0655, 0.32, 0.012, 0.04]).filter((_, i) => i < 23 || i > 26), g);
+  const chips = p.look === 'optane' ? [1.6, 3.2, 5.2, 7.1] : [1.7, 3.0, 4.9, 6.9]; chips.forEach((x, i) => box(i < 2 ? (i ? 0.8 : 1.2) : 1.6, 0.13, i === 1 ? 1.2 : 1.5, i ? chip : mat('#8f949c', 0.8, 0.3), x, 0.09, 0, g));
+  if (p.look === 'sink') { const m = mat(p.year > 2024 ? '#1d1f24' : '#33363d', 0.85, 0.36); box(7.5, 0.42, 2.25, m, 4.55, 0.2, 0, g); many(boxGeo, m, Array.from({ length: 20 }, (_, i) => [1.15 + i * 0.36, 0.85, 0, 0.13, 0.5, 2.25]), g); decal(4.6, 0.5, words(p.name, { size: 58, w: 620, h: 68, color: '#e8ebef' }), 4.6, 0.42, 1.128, g, 'z'); return g; }
+  const skin = { gold: ['#c9a45a', '#1b1c20'], black: ['#17181b', '#e6e9ed'], green: ['#e9f0ea', '#1f6b3b'], blue: ['#1f63b5', '#eef3fa'], optane: ['#dfe6ef', '#1b4f9a'] }[p.look]; box(6.5, 0.03, 1.9, mat(skin[0], 0.2, 0.5), 4.95, 0.23, 0, g); decal(6.4, 1.85, sticker(p, 720, 208, skin, true), 4.95, 0.268, 0, g); return g;
+}
+export function hddModel(p) {
+  const g = new THREE.Group(), W = 10.2, D = 14.7, H = 2.55, dark = p.look === 'black' || p.look === 'dual', body = mat(dark ? '#2a2c31' : '#a9adb3', 0.85, 0.45), lid = mat(dark ? '#3a3d44' : '#c4c8cd', 0.95, 0.3);
+  if (p.look === 'sink') {   // a small fast drive riding in a big finned tray
+    const m = mat('#3b3e45', 0.85, 0.4); box(W, 0.9, D, m, 0, 0, 0, g); for (const s of [-1, 1]) many(boxGeo, m, Array.from({ length: 26 }, (_, i) => [s * 4.45, 1.6, -6.9 + i * 0.55, 1.3, 1.6, 0.2]), g); box(7, 1.5, 10, mat('#1a1b1f', 0.8, 0.4), 0, 0.9, 0.6, g); decal(6.4, 9.2, sticker(p, 420, 604, ['#17181b', '#d8dbe0']), 0, 2.42, 0.6, g); plug(g, -7.1, 0.3); return g;
+  }
+  const shell = (d, m, y, holes = []) => { const o = plate(rrect(W, D, 0.5).map(([x, z]) => [x - W / 2, z - D / 2]), d, m, 0.05, holes); o.rotation.x = -Math.PI / 2; o.position.y = y; g.add(o); };
+  shell(H - 0.35, body, 0.05); const cz = -2.1;   // the platters sit towards the front, the arm turns behind them
+  if (p.look === 'window') {
+    shell(0.24, mat('#17181b', 0.8, 0.4), H - 0.25, [{ x: 0, y: cz, r: 4.35 }]); const rot = new THREE.Group(), shine = painted(256, 256, (c, w) => { const f = c.createConicGradient(0.4, w / 2, w / 2); for (let i = 0; i <= 12; i++) f.addColorStop(i / 12, i % 3 ? (i % 2 ? '#8b9098' : '#b9bec5') : '#f4f6f8'); c.fillStyle = f; c.fillRect(0, 0, w, w); }, { metalness: 0.9, roughness: 0.18 });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(4.3, 48), shine); rot.add(disc); cyl(1.15, 0.1, STEEL(), 0, 0, 0.03, rot, 'z'); rot.userData.spin = 1; const hold = new THREE.Group(); hold.rotation.x = -Math.PI / 2; hold.position.set(0, H - 0.27, -cz); hold.add(rot); g.add(hold);
+    const arm = box(4.4, 0.1, 0.42, ALU(), 1.9, H - 0.2, -0.4, g); arm.rotation.y = 0.75; const glass = new THREE.Mesh(new THREE.CircleGeometry(4.4, 48), mat('#cfe3ee', 0.1, 0.05, { transparent: true, opacity: 0.16 })); glass.rotation.x = -Math.PI / 2; glass.position.set(0, H + 0.06, -cz); g.add(glass);
+    decal(7.6, 2.2, words(p.name, { size: 74, w: 640, h: 180, color: '#e9ebee' }), 0, H + 0.06, -4.9, g);
+  } else {
+    shell(0.2, lid, H - 0.25); if (p.look !== 'helium' && p.look !== 'exos') { const ring = new THREE.Mesh(new THREE.TorusGeometry(4.5, 0.09, 6, 48), lid); ring.rotation.x = Math.PI / 2; ring.position.set(0, H + 0.01, -cz); g.add(ring); }
+    decal(7.7, 10.6, sticker(p, 460, 634, LABEL[p.look]), 0, H + 0.1, 0.6, g); if (p.look === 'dual') for (const z of [-1, 1]) cyl(0.55, 0.08, STEEL(), 4.45, H - 0.02, z * 4, g);
+  }
+  for (const x of [-4.6, 4.6]) for (const z of [-6.8, 0, 6.8]) cyl(0.22, 0.05, STEEL(), x, H, z, g); plug(g, -7.2, 0.3); return g;
+}
+
 /* ================================================================ the open bench: the board lies on it, the power supply stands on the shelf below */
 export function benchModel() {
   const g = new THREE.Group(), al = mat('#7f848d', 0.9, 0.4), W = 36, D = 38, H = 12;
@@ -482,7 +528,7 @@ export function benchModel() {
 
 export function modelOf(p, o) {
   switch (p.kind) {
-    case 'cpu': return cpuModel(p); case 'ram': return stickModel(p); case 'board': return boardModel(p, o); case 'cooler': return coolerModel(p); case 'psu': return psuModel(p); case 'carrier': return carrierModel(p);
+    case 'cpu': return cpuModel(p); case 'ram': return stickModel(p); case 'board': return boardModel(p, o); case 'cooler': return coolerModel(p); case 'psu': return psuModel(p); case 'carrier': return carrierModel(p); case 'ssd': return ssdModel(p); case 'hdd': return hddModel(p);
     case 'server': return p.module ? moduleModel(p, o) : serverCard(p);
     default: {
       const l = p.look; if (l === 'gtx690') return gtx690(p); if (l.startsWith('turing')) return turingCard(p); if (l === 'ampere70') return ampere70(p); if (l === 'ampere' || l.startsWith('ada')) return ampereCard(p); if (l.startsWith('blackwell')) return blackwell(p); if (/^(plain|mini)/.test(l)) return plainCard(p); return blowerCard(p);

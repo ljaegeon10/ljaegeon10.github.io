@@ -4,6 +4,7 @@ import * as R from './rules.js';
 import { CAST, ownerOf, GIFTS, LEVELS, levelOf, LEVEL_GIFT } from './cast.js';
 import { Bench, Stand, picture } from './scene.js';
 import { AT, BONDS } from './bonds.js';
+import { sfx, vol, level, hold, speak, gasp, hush, ready } from './sound.js';
 
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), num = (n) => Math.round(n).toLocaleString('ko-KR'), one = (a) => a[Math.floor(Math.random() * a.length)];
@@ -11,15 +12,16 @@ const P = R.P;
 
 /* ================================================================ what is kept (in this browser) */
 const KEY = 'haremware';
-const fresh = () => ({ v: 1, credit: 1500, si: 40, uid: 1, items: [], seen: {}, build: R.emptyBuild(), wafers: {}, host: 'all', wish: null, love: {}, met: [], partner: 'matera', talked: {}, energy: 3, jobs: [], done: 0, best: 0, tier: 'F', paid: 0, farm: null, opened: 0, mute: false, intro: 0, bond: {}, said: {}, lounge: { at: 0, who: [], pat: {} }, wall: null });
+const fresh = () => ({ v: 1, credit: 1500, si: 40, uid: 1, items: [], seen: {}, build: R.emptyBuild(), wafers: {}, host: 'all', wish: null, love: {}, met: [], partner: 'matera', talked: {}, energy: 3, jobs: [], done: 0, best: 0, tier: 'F', paid: 0, farm: null, opened: 0, mute: false, intro: 0, bond: {}, said: {}, lounge: { at: 0, who: [], pat: {} }, wall: null, vol: { music: 0.5, voice: 1, sfx: 0.8 } });
 let S = fresh();
-try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.v === 1) S = { ...fresh(), ...o }; } catch (_) { /* a new game */ }
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.v === 1) { S = { ...fresh(), ...o }; S.build = { ...R.emptyBuild(), ...o.build }; S.vol = { ...fresh().vol, ...o.vol }; } } catch (_) { /* a new game */ }
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(store, 200); };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* private mode: this visit only */ } };
 addEventListener('pagehide', store);
+const volume = () => { Object.assign(vol, S.vol, { off: S.mute }); level(); }; volume();
 
 /* items: { u, id, q }. A build holds the item itself, so an item is free when no build has its u */
-const used = () => { const b = S.build; return new Set([b.board, b.cpu, b.cooler, b.psu, b.carrier, ...b.ram, ...b.gpu, ...b.mods].filter(Boolean).map((x) => x.u)); };
+const used = () => { const b = S.build; return new Set([b.board, b.cpu, b.cooler, b.psu, b.carrier, ...b.ram, ...b.gpu, ...b.disk, ...b.mods].filter(Boolean).map((x) => x.u)); };
 function give(id, q) {
   const it = { u: S.uid++, id, q }, p = byId[id]; S.items.push(it); S.seen[id] = Math.max(S.seen[id] || 0, q); const who = ownerOf(p), news = [];
   if (who && !S.met.includes(who)) { S.met.push(who); news.push(['met', who]); }
@@ -27,17 +29,11 @@ function give(id, q) {
   return { it, news };
 }
 
-/* ================================================================ sound, all of it made here */
-let ac = null;
-function tone(f, t = 0, d = 0.12, type = 'sine', v = 0.12, to = null) { if (S.mute) return; try { ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume(); const o = ac.createOscillator(), g = ac.createGain(), a = ac.currentTime + t; o.type = type; o.frequency.setValueAtTime(f, a); if (to) o.frequency.exponentialRampToValueAtTime(to, a + d); g.gain.setValueAtTime(v, a); g.gain.exponentialRampToValueAtTime(0.0008, a + d); o.connect(g).connect(ac.destination); o.start(a); o.stop(a + d); } catch (_) { /* silent */ } }
-const sfx = { tap: () => tone(520, 0, 0.05, 'triangle', 0.07), snap: () => { tone(190, 0, 0.05, 'square', 0.09); tone(1350, 0.035, 0.035, 'square', 0.05); }, no: () => { tone(170, 0, 0.12, 'sawtooth', 0.06); tone(130, 0.1, 0.14, 'sawtooth', 0.06); }, post: () => tone(1040, 0, 0.16, 'square', 0.05), fan: () => tone(70, 0, 1.6, 'sawtooth', 0.03, 190), coin: () => { tone(990, 0, 0.07, 'triangle'); tone(1480, 0.07, 0.14, 'triangle'); },
-  rare: (r) => { const n = [[392], [440, 554], [440, 554, 659], [523, 659, 784, 1047], [523, 659, 784, 1047, 1319, 1568]][r]; n.forEach((f, i) => tone(f, i * 0.075, 0.28, 'triangle', 0.12)); } };
-
 /* ================================================================ people */
 const love = (who) => S.love[who] || 0, lv = (who) => levelOf(love(who));
 function addLove(who, n) {
   const a = lv(who); S.love[who] = Math.min(600, love(who) + n); const b = lv(who); save();
-  for (let l = a + 1; l <= b; l++) { toast(`${CAST[who].name} 친밀도 ${l}. ${LEVEL_GIFT[l]}.`); sfx.rare(3); if (l === 5) reveal(give(CAST[who].sig, 97).it, true); if (AT.includes(l)) setTimeout(() => toast(`${CAST[who].name}에게서 메시지가 왔어요. 라운지에서 볼 수 있어요.`), 3800); }
+  for (let l = a + 1; l <= b; l++) { toast(`${CAST[who].name} 친밀도 ${l}. ${LEVEL_GIFT[l]}.`); sfx.heart(); if (l === 5) reveal(give(CAST[who].sig, 97).it, true); if (AT.includes(l)) setTimeout(() => toast(`${CAST[who].name}에게서 메시지가 왔어요. 라운지에서 볼 수 있어요.`), 3800); }
   badge();
 }
 // a face in a frame of w by h
@@ -48,7 +44,7 @@ const art = (who, how = '') => `art/${who}${how && '-' + how}.webp`;
 const FEEL = { good: 'joy', gift: 'joy', join: 'joy', bad: 'sad', wrong: 'sad' };
 let sayT = 0;
 function say(who, text, ms = 5200, how = '') {
-  const c = CAST[who], el = $('#guide'); if (!c) return; el.dataset.who = who; el.style.setProperty('--c', c.color); if (el.dataset.now !== who) $('#guide img').style.visibility = 'hidden'; el.dataset.now = who; swapArt($('#guide img'), art(who, how)); $('#guide img').alt = c.name; for (const h of ['joy', 'sad']) new Image().src = art(who, h); const b = $('#bubble'); b.innerHTML = `<b>${c.name}</b>${esc(text).replace(/ (Romi|Rami): /g, '<br>$1: ')}`; b.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => { b.classList.remove('on'); swapArt($('#guide img'), art(who)); }, ms);
+  const c = CAST[who], el = $('#guide'); if (!c) return; speak(who, text); el.dataset.who = who; el.style.setProperty('--c', c.color); if (el.dataset.now !== who) $('#guide img').style.visibility = 'hidden'; el.dataset.now = who; swapArt($('#guide img'), art(who, how)); $('#guide img').alt = c.name; for (const h of ['joy', 'sad']) new Image().src = art(who, h); const b = $('#bubble'); b.innerHTML = `<b>${c.name}</b>${esc(text).replace(/ (Romi|Rami): /g, '<br>$1: ')}`; b.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => { b.classList.remove('on'); swapArt($('#guide img'), art(who)); }, ms);
 }
 const mood = (who, kind) => { const t = CAST[who][kind]; say(who, Array.isArray(t) ? one(t) : t, 5200, FEEL[kind]); };
 let toastT = 0; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3600); }
@@ -69,9 +65,9 @@ function go(p) {
 
 /* ---------------------------------------------------------------- building */
 let tab = 'board', bench = null, running = false, lastRun = null;
-const TABS = ['board', 'cpu', 'cooler', 'ram', 'gpu', 'server', 'psu', 'carrier'], has = (b, k) => (k === 'gpu' ? b.gpu.some((x) => P(x).kind === 'gpu') : k === 'server' ? b.gpu.concat(b.mods).some((x) => P(x).kind === 'server') : k === 'ram' ? b.ram.length : b[k]);
+const TABS = ['board', 'cpu', 'cooler', 'ram', 'gpu', 'server', 'ssd', 'hdd', 'psu', 'carrier'], has = (b, k) => (k === 'ssd' || k === 'hdd' ? b.disk.some((x) => P(x).kind === k) : k === 'gpu' ? b.gpu.some((x) => P(x).kind === 'gpu') : k === 'server' ? b.gpu.concat(b.mods).some((x) => P(x).kind === 'server') : k === 'ram' ? b.ram.length : b[k]);
 function drawBuild(now = false) {
-  const b = S.build, u = used(), free = S.items.filter((x) => !u.has(x.u)); b.perk = { rami: 'ram', noa: 'cooler', volta: 'psu' }[S.partner] || null;
+  const b = S.build, u = used(), free = S.items.filter((x) => !u.has(x.u)); b.perk = { rami: 'ram', noa: 'cooler', volta: 'psu', nanda: 'ssd', hedda: 'hdd' }[S.partner] || null;
   $('#tabs').innerHTML = TABS.filter((k) => k !== 'carrier' || S.items.some((x) => P(x).kind === 'carrier')).map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}${has(b, k) ? ' set' : ''}">${KINDS[k]}<i>${free.filter((x) => P(x).kind === k).length}</i></button>`).join('');
   // parts that fit first, then the best ones
   const list = free.filter((x) => P(x).kind === tab).map((x) => ({ x, p: P(x), why: R.put(b, x).why })).sort((a, c) => (!!a.why - !!c.why) || c.p.rar - a.p.rar || (c.p.year || 0) - (a.p.year || 0) || a.p.name.localeCompare(c.p.name) || c.x.q - a.x.q);
@@ -80,7 +76,7 @@ function drawBuild(now = false) {
 }
 function drawSide() {
   const b = S.build, groups = (l) => l.reduce((a, it, i) => { const g = a.find((x) => x.it.id === it.id); if (g) { g.n++; g.i = i; } else a.push({ it, i, n: 1 }); return a; }, []), row = (k, it, key, n = 1) => `<li class="${it ? 'full' : ''}"><span>${k}</span>${it ? `<button data-look="${key}">${n > 1 ? n + '× ' : ''}${esc(P(it).name)}</button><button class="off" data-off="${key}" aria-label="${esc(P(it).name)} 빼기">빼기</button>` : '<em>비어 있음</em>'}</li>`;
-  $('#list').innerHTML = [row('보드', b.board, 'board'), row('CPU', b.cpu, 'cpu'), row('쿨러', b.cooler, 'cooler'), ...(b.ram.length ? b.ram.map((it, i) => row('램', it, 'ram' + i)) : [row('램', null)]), ...(b.gpu.length ? groups(b.gpu).map(({ it, i, n }) => row(P(it).kind === 'server' ? '서버' : '그래픽', it, 'gpu' + i, n)) : [row('그래픽', null)]), ...(b.carrier ? [row('GPU 보드', b.carrier, 'carrier'), ...groups(b.mods).map(({ it, i, n }) => row('모듈', it, 'mod' + i, n))] : []), row('파워', b.psu, 'psu')].join('');
+  $('#list').innerHTML = [row('보드', b.board, 'board'), row('CPU', b.cpu, 'cpu'), row('쿨러', b.cooler, 'cooler'), ...(b.ram.length ? b.ram.map((it, i) => row('램', it, 'ram' + i)) : [row('램', null)]), ...(b.gpu.length ? groups(b.gpu).map(({ it, i, n }) => row(P(it).kind === 'server' ? '서버' : '그래픽', it, 'gpu' + i, n)) : [row('그래픽', null)]), ...(b.carrier ? [row('GPU 보드', b.carrier, 'carrier'), ...groups(b.mods).map(({ it, i, n }) => row('모듈', it, 'mod' + i, n))] : []), ...(b.disk.length ? groups(b.disk).map(({ it, i, n }) => row(KINDS[P(it).kind], it, 'disk' + i, n)) : [row('드라이브', null)]), row('파워', b.psu, 'psu')].join('');
   const w = R.power(b), k = w.limit ? Math.min(1.15, w.total / w.limit) : 0; $('#watt').innerHTML = `<span>전력</span><div class="bar${k > 1 ? ' over' : ''}"><i style="width:${Math.min(100, k * 100)}%"></i></div><b>${num(w.total)}W${w.limit ? ` / ${num(w.limit)}W` : ''}</b>`;
   const oc = R.canOC(b) && b.cooler, og = R.gpuRoom(b) > 0; $('#oc').innerHTML = (oc ? slider('ocC', 'CPU 오버클럭', b.ocC, 14) : '') + (og ? slider('ocG', '그래픽 오버클럭', b.ocG, 12) : '');
   const probs = R.post(b).filter((x) => x.bad); $('#go').disabled = running; $('#go').classList.toggle('ready', !probs.length); $('#go span').textContent = probs.length ? '전원 켜 보기' : '전원 켜고 벤치'; layout();
@@ -92,16 +88,16 @@ function mount(u) {
   S.build = b; if (lost?.length) toast(`맞지 않는 부품은 뺐어요: ${lost.map((x) => P(x).name).join(', ')}`);
   if (p.kind === 'cooler') b.paste = 1; if (p.kind === 'cpu' || p.kind === 'board') b.ocC = 0; if (!R.gpuRoom(b)) b.ocG = 0; lastRun = null; save(); mood(who, 'mount');
   // on to the next thing that is still missing
-  const order = ['board', 'cpu', 'cooler', 'ram', 'gpu', 'psu'], at = p.module ? 'server' : order.find((k) => !has(b, k)); if (at && !swap && tab === p.kind) tab = at; drawBuild(); if (p.kind === 'carrier') { tab = 'server'; drawBuild(); bench?.home(b); }
+  const order = ['board', 'cpu', 'cooler', 'ram', 'gpu', 'hdd', 'psu'], at = p.module ? 'server' : order.find((k) => (k === 'hdd' ? !b.disk.length : !has(b, k))); if (at && !swap && tab === p.kind) tab = at; drawBuild(); if (p.kind === 'carrier') { tab = 'server'; drawBuild(); bench?.home(b); }
   if (p.kind === 'cooler') setTimeout(paste, 750);
 }
 function unmount(key) {
-  if (running) return; const b = S.build, m = key.match(/^(ram|gpu|mod)(\d+)/);
+  if (running) return; const b = S.build, m = key.match(/^(ram|gpu|mod|disk)(\d+)/);
   if (m) b[m[1] === 'mod' ? 'mods' : m[1]].splice(+m[2], 1);
   else if (key === 'board') { const psu = b.psu; Object.assign(b, R.emptyBuild(), { psu }); } else if (key === 'cpu') { b.cpu = b.cooler = null; b.ocC = 0; } else if (key === 'carrier') { b.carrier = null; b.mods = []; } else b[key] = null;
-  if (!R.gpuRoom(b)) b.ocG = 0; lastRun = null; sfx.tap(); save(); closePop(); drawBuild();
+  if (!R.gpuRoom(b)) b.ocG = 0; lastRun = null; sfx.off(); save(); closePop(); drawBuild();
 }
-const itemAt = (key) => { const b = S.build, m = key?.match(/^(ram|gpu|mod)(\d+)/); return m ? b[m[1] === 'mod' ? 'mods' : m[1]][+m[2]] : b[key]; };
+const itemAt = (key) => { const b = S.build, m = key?.match(/^(ram|gpu|mod|disk)(\d+)/); return m ? b[m[1] === 'mod' ? 'mods' : m[1]][+m[2]] : b[key]; };
 
 /* thermal paste: hold to squeeze. A pea is right; too little leaves gaps, too much runs over the edge */
 function paste() {
@@ -119,20 +115,20 @@ async function power() {
   if (running) return; const b = S.build, notes = R.post(b), bad = notes.filter((x) => x.bad); running = true; drawSide(); closePop();
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
-    if (!b.psu || !b.board) { sfx.no(); result(null, bad); return; }
-    bench?.power(true); sfx.fan(); const led = $('#led'); led.hidden = false; const codes = !b.cpu ? ['00'] : !b.ram.length ? ['15', '55'] : bad.some((x) => /화면/.test(x.text)) ? ['15', '40', 'd6'] : ['15', '40', '62', '99', 'AA'];
-    for (const c of codes) { led.textContent = c; await wait(170); } if (bad.length) { sfx.no(); await wait(500); bench?.power(false); led.hidden = true; mood(S.partner, 'bad'); result(null, bad); return; }
+    if (!b.psu || !b.board) { sfx.fail(); result(null, bad); return; }
+    bench?.power(true); sfx.start(R.bootDisk?.(b) && P(R.bootDisk(b)).kind === 'hdd'); const led = $('#led'); led.hidden = false; const codes = !b.cpu ? ['00'] : !b.ram.length ? ['15', '55'] : bad.some((x) => /화면/.test(x.text)) ? ['15', '40', 'd6'] : ['15', '40', '62', '99', 'AA'];
+    for (const c of codes) { led.textContent = c; await wait(170); } if (bad.length) { sfx.fail(); sfx.stop(); await wait(500); bench?.power(false); led.hidden = true; mood(S.partner, 'bad'); result(null, bad); return; }
     sfx.post(); const r = R.bench(b); await show(r); led.hidden = true; lastRun = r;
     const first = r.total > S.best, up = first && r.tier !== S.tier, sum = R.benchPay(r.total) * (first ? 2 : 1), same = JSON.stringify([...used()].sort()) + b.ocC + '/' + b.ocG;
     const pay = S.lastRig === same ? 10 : sum; S.lastRig = same; S.credit += pay; S.energy = Math.min(5, S.energy + 1); if (first) { S.best = r.total; S.tier = r.tier; } if (up) S.credit += 500;
-    for (const who of new Set([b.board, b.cpu, b.cooler, b.psu, ...b.ram, ...b.gpu, ...b.mods].map((x) => ownerOf(P(x))))) if (pay > 10) addLove(who, who === S.partner ? 4 : 2);
+    for (const who of new Set([b.board, b.cpu, b.cooler, b.psu, ...b.ram, ...b.gpu, ...b.disk, ...b.mods].map((x) => ownerOf(P(x))))) if (pay > 10) addLove(who, who === S.partner ? 4 : 2);
     save(); coin(); mood(S.partner, r.neck.pct < 25 ? 'good' : 'bad'); result(r, notes, { pay, first, up }); bench?.power(false);
-  } finally { running = false; drawSide(); }
+  } finally { sfx.stop(); running = false; drawSide(); }
 }
 /* the run itself: the CPU fills in tiles, the card draws a scene at the frame rate it really reaches, the memory talks */
 function show(r) {
   return new Promise((done) => {
-    pop('<div class="run"><canvas width="960" height="540"></canvas><button id="skip">건너뛰기</button></div>', 'wide'); const c = $('.run canvas'), g = c.getContext('2d'), t0 = performance.now(), T = 6200, fps = r.res['1440p'].fps, words = '골든 샘플은 같은 설계로 만든 칩 중에서 가장 잘 나온 것을 말합니다. 낮은 전압으로도 높은 클럭을 버팁니다.'; let last = 0, frames = 0, over = false, ang = 0;
+    pop('<div class="run"><canvas width="960" height="540"></canvas><button id="skip">건너뛰기</button></div>', 'wide'); const c = $('.run canvas'), g = c.getContext('2d'), t0 = performance.now(), T = 6200, fps = r.res['1440p'].fps, words = '골든 샘플은 같은 설계로 만든 칩 중에서 가장 잘 나온 것을 말합니다. 낮은 전압으로도 높은 클럭을 버팁니다.'; const open = Math.min(3400, r.disk.load * 60); let last = 0, frames = 0, over = false, ang = 0;
     const end = () => { if (!over) { over = true; closePop(); done(); } }; $('#skip').onclick = end; setTimeout(end, T + 400);
     const hue = (x, y) => { const d = Math.hypot(x - 7.5, y - 4) / 8.5; return d < 0.55 ? `hsl(${38 + d * 30},${70 - d * 30}%,${72 - d * 55}%)` : `hsl(${192 + (x * 7 + y * 13) % 14},34%,${20 + ((x * 5 + y * 3) % 5) * 2.4}%)`; };
     g.fillStyle = '#10242c'; g.fillRect(0, 0, 960, 540); const font = (n, w = 600) => { g.font = `${w} ${n}px "Pretendard Variable", Pretendard, sans-serif`; };
@@ -141,7 +137,8 @@ function show(r) {
       const speed = Math.max(0.25, Math.min(3, (r.mt / 9000) ** 0.6)), n = Math.min(144, Math.floor(k * 144 * speed)); for (let i = 0; i < n; i++) { const o = (i * 55) % 144, x = o % 16, y = Math.floor(o / 16); g.fillStyle = hue(x, y); g.fillRect(24 + x * 24.5, 60 + y * 24.5, 24, 24); } font(34, 800); g.fillStyle = '#f5f3ee'; g.fillText(num(r.mt * Math.min(1, k * 1.15)), 24, 330);
       font(20); g.fillStyle = '#a9c3cb'; g.fillText('AI 문장 만들기', 24, 392); font(17, 500); g.fillStyle = '#f5f3ee'; const say = words.slice(0, Math.floor(words.length * Math.min(1, k * Math.max(0.3, Math.min(3, r.ai / 220))))); for (let i = 0, y = 424; i < say.length; i += 24, y += 28) g.fillText(say.slice(i, i + 24), 24, y);
       if (t - last >= 1000 / fps) {   // no faster than this PC would
-        ang += Math.min(0.2, (t - last) / 1000); last = t; frames++; g.save(); g.beginPath(); g.rect(460, 0, 500, 540); g.clip(); const sky = g.createLinearGradient(0, 0, 0, 340); sky.addColorStop(0, '#1b1238'); sky.addColorStop(1, '#e8557f'); g.fillStyle = sky; g.fillRect(460, 0, 500, 540); g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(710, 250, 84, 0, 7); g.fill();
+        ang += Math.min(0.2, (t - last) / 1000); last = t; frames++; g.save(); g.beginPath(); g.rect(460, 0, 500, 540); g.clip(); if (k * T < open) { g.fillStyle = '#0b0a14'; g.fillRect(460, 0, 500, 540); font(20); g.fillStyle = '#a9a4c4'; g.fillText('게임 불러오는 중', 634, 262); g.fillStyle = '#2b2840'; g.fillRect(610, 284, 200, 6); g.fillStyle = '#ff6fb1'; g.fillRect(610, 284, 200 * k * T / open, 6); font(16); g.fillStyle = '#a9a4c4'; g.fillText(`${r.disk.name}, ${Math.round(r.disk.load * k * T / open)}초`, 610, 320); g.restore(); ang = 0; g.fillStyle = '#d8ab4a'; g.fillRect(0, 534, 960 * k, 6); requestAnimationFrame(draw); return; }
+        const sky = g.createLinearGradient(0, 0, 0, 340); sky.addColorStop(0, '#1b1238'); sky.addColorStop(1, '#e8557f'); g.fillStyle = sky; g.fillRect(460, 0, 500, 540); g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(710, 250, 84, 0, 7); g.fill();
         for (let i = 0; i < 22; i++) { const s = ((i * 137) % 97) / 97, x = 460 + ((i * 61 + 5000 - ang * (30 + s * 50)) % 560) - 40, h = 70 + s * 170; g.fillStyle = `hsl(258,38%,${10 + s * 9}%)`; g.fillRect(x, 330 - h, 42, h + 10); g.fillStyle = '#7fe3ff'; for (let j = 0; j < 5; j++) if ((i * 3 + j * 5) % 4) g.fillRect(x + 8 + (j % 2) * 16, 344 - h + j * 24, 7, 9); }
         g.fillStyle = '#160d2b'; g.fillRect(460, 330, 500, 210); g.strokeStyle = '#ff6fb1'; g.lineWidth = 2; for (let i = 0; i < 12; i++) { const z = ((i + ang * 4) % 12) / 12, y = 330 + 210 * z * z; g.beginPath(); g.moveTo(460, y); g.lineTo(960, y); g.stroke(); } for (let i = -9; i <= 9; i++) { g.beginPath(); g.moveTo(710 + i * 20, 330); g.lineTo(710 + i * 130, 540); g.stroke(); } g.restore(); font(20); g.fillStyle = '#fff'; g.fillText('게임 1440p', 480, 40); font(34, 800); g.fillText(`${Math.round(fps * (0.95 + Math.random() * 0.1))} FPS`, 480, 80);
       }
@@ -155,14 +152,14 @@ function result(r, notes, got = {}) {
   pop(`<div class="res"><div class="tier t${r.tier}"><small>티어</small><b>${r.tier}</b><span>${num(r.total)}점</span></div>
     <div class="nums"><div><small>게임</small><b>${num(r.game)}</b></div><div><small>작업</small><b>${num(r.work)}</b></div><div><small>AI</small><b>${num(r.ai)}</b></div></div>
     <section><h3>해상도별 병목</h3>${Object.entries(r.res).map(([k, x]) => `<div class="neck"><b>${k}</b><div class="two"><i class="c${x.lim === 'cpu' ? ' lim' : ''}" style="width:${x.cpuFps / max * 100}%"></i><i class="g${x.lim === 'gpu' ? ' lim' : ''}" style="width:${x.gpuFps / max * 100}%"></i></div><span>${Math.round(x.fps)}fps</span></div>`).join('')}<p class="key"><i class="c"></i>CPU가 낼 수 있는 프레임 <i class="g"></i>그래픽이 낼 수 있는 프레임</p><p class="say">${esc(r.neck.text)}</p></section>
-    <dl><dt>싱글 / 멀티</dt><dd>${num(r.st)} / ${num(r.mt)}</dd><dt>화면을 그린 것</dt><dd>${esc(r.from)}</dd><dt>올릴 수 있는 AI 모델</dt><dd>${r.model ? `${num(r.model)}B까지` : '없음'}</dd><dt>CPU 온도</dt><dd>${r.heat.temp}℃</dd><dt>전력</dt><dd>${num(r.power.total)}W / ${num(r.power.limit)}W</dd><dt>램</dt><dd>DDR${r.ram.ddr} ${num(r.ram.mts)}MT/s, ${r.ram.gb}GB</dd></dl>
+    <dl><dt>싱글 / 멀티</dt><dd>${num(r.st)} / ${num(r.mt)}</dd><dt>화면을 그린 것</dt><dd>${esc(r.from)}</dd><dt>올릴 수 있는 AI 모델</dt><dd>${r.model ? `${num(r.model)}B까지` : '없음'}</dd><dt>CPU 온도</dt><dd>${r.heat.temp}℃</dd><dt>전력</dt><dd>${num(r.power.total)}W / ${num(r.power.limit)}W</dd><dt>램</dt><dd>DDR${r.ram.ddr} ${num(r.ram.mts)}MT/s, ${r.ram.gb}GB</dd><dt>게임 불러오기</dt><dd>${r.disk.load < 10 ? r.disk.load.toFixed(1) : Math.round(r.disk.load)}초</dd>${r.disk.model ? `<dt>AI 모델 불러오기</dt><dd>${r.disk.model < 10 ? r.disk.model.toFixed(1) : num(r.disk.model)}초</dd>` : ''}<dt>저장 공간</dt><dd>${R.size(r.disk.tb)}</dd></dl>
     ${notes.length ? `<ul class="hint">${notes.map((n) => `<li>${esc(n.text)}</li>`).join('')}</ul>` : ''}<p class="pay">${got.up ? '새 티어 보너스 500. ' : ''}${got.first ? '최고 기록이라 두 배. ' : got.pay === 10 ? '같은 구성이라 조금만. ' : ''}<b>크레딧 +${num(got.pay + (got.up ? 500 : 0))}</b></p>
     <div class="row"><button class="big" data-close>확인</button><button class="alt" data-farm>렌더팜에 맡기기</button></div><p class="fine">벤치 점수는 공개된 결과를 바탕으로 한 어림값이에요.${[S.build.cpu, ...S.build.gpu, ...S.build.mods].some((x) => GUESSED_WATTS.includes(P(x).name)) ? ' 이 서버 GPU의 전력은 공개되지 않아 짐작한 값이에요.' : ''}</p></div>`, 'wide');
-  if (got.first) sfx.rare(got.up ? 4 : 2); else sfx.coin();
+  if (got.first) sfx.rare(got.up ? 4 : 2); else sfx.pay();
 }
 /* the farm: this build's score goes on earning while you do something else, eight hours at most */
 const farmDue = () => (S.farm ? Math.floor(Math.min(8, (Date.now() - S.farm.at) / 3600e3) * S.farm.rate) : 0);
-function farm(set) { const n = farmDue(); if (n) { S.credit += n; toast(`렌더팜이 크레딧 ${num(n)}을 벌었어요.`); sfx.coin(); } if (set && lastRun) { S.farm = { rate: Math.round(40 + (lastRun.work + lastRun.ai) * 0.12), at: Date.now() }; if (!n) toast(`렌더팜에 맡겼어요. 시간당 ${S.farm.rate} 크레딧, 8시간까지 쌓여요.`); } else if (S.farm) S.farm.at = Date.now(); save(); coin(); }
+function farm(set) { const n = farmDue(); if (n) { S.credit += n; toast(`렌더팜이 크레딧 ${num(n)}을 벌었어요.`); sfx.pay(); } if (set && lastRun) { S.farm = { rate: Math.round(40 + (lastRun.work + lastRun.ai) * 0.12), at: Date.now() }; if (!n) toast(`렌더팜에 맡겼어요. 시간당 ${S.farm.rate} 크레딧, 8시간까지 쌓여요.`); } else if (S.farm) S.farm.at = Date.now(); save(); coin(); }
 
 /* ---------------------------------------------------------------- wafers */
 const hostKinds = (h) => (h === 'all' ? null : CAST[h].kinds.filter((k) => k !== 'carrier'));
@@ -179,18 +176,20 @@ function drawWafer() {
   paint($('#prize')); coin();
 }
 const card = (it) => { const p = P(it); return `<div class="got r${p.rar}">${pic(p.id)}<div>${rTag(p.rar)}${qTag(it.q)}</div><h3>${esc(p.name)}</h3><p>${esc(R.brief(p))}</p><p class="qw">${R.qWord(it.q)}</p></div>`; };
+/** whoever minds the part gasps at a great find, and sighs over a great part from the worst of the wafer */
+function react(it) { const p = P(it), who = ownerOf(p); if (it.q >= R.GOLD || p.rar >= 3) gasp(who, p.rar >= 3 && it.q < 45 ? 'aw' : 'wow', 0.45); else if (p.rar === 2 && Math.random() < 0.35) gasp(who, 'oh', 0.4); }
 function openDie(i) {
   const w = wafer(); if (w.open.includes(i)) return; if (S.credit < R.DIE_COST) { sfx.no(); toast('크레딧이 모자라요. 벤치를 돌리거나 의뢰를 해결해 보세요.'); return; }
-  S.credit -= R.DIE_COST; S.opened++; if (S.opened % 3 === 0) S.energy = Math.min(5, S.energy + 1); w.open.push(i); const p = byId[w.dies[i]], who = ownerOf(p), plus = (S.host === who && lv(who) >= 4 ? 5 : 0) + (S.partner === who ? ({ matera: 8, rami: 0, noa: 0, volta: 0 }[who] ?? 6) : 0);
-  const { it, news } = give(p.id, R.rollQ(R.dieMean(i) - 4 + plus)); shown = it; sfx.rare(p.rar); save(); drawWafer(); const el = $('#prize .got'); el?.classList.add('new'); if (innerWidth < 900) $('#prize').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  S.credit -= R.DIE_COST; S.opened++; if (S.opened % 3 === 0) S.energy = Math.min(5, S.energy + 1); w.open.push(i); const p = byId[w.dies[i]], who = ownerOf(p), plus = (S.host === who && lv(who) >= 4 ? 5 : 0) + (S.partner === who ? ({ matera: 8, rami: 0, noa: 0, volta: 0, nanda: 0, hedda: 0 }[who] ?? 6) : 0);
+  const { it, news } = give(p.id, R.rollQ(R.dieMean(i) - 4 + plus)); shown = it; sfx.open(); sfx.rare(p.rar, 0.3); react(it); save(); drawWafer(); const el = $('#prize .got'); el?.classList.add('new'); if (innerWidth < 900) $('#prize').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   if (p.rar >= 3 || it.q >= R.GOLD) reveal(it); for (const [k, x] of news) meet(k, x);
 }
 function reveal(it, gift = false) { const p = P(it); pop(`<div class="wow r${p.rar}"><p>${gift ? '선물받은 부품' : it.q >= R.GOLD ? '골든 샘플' : RARITY[p.rar]}</p>${pic(p.id)}<h2>${esc(p.name)}</h2><p>${esc(R.brief(p))}</p><div>${rTag(p.rar)}${qTag(it.q)}</div><button class="big" data-close>받기</button></div>`, 'mini'); }
 const queue = []; function meet(k, x) {
-  queue.push(k === 'met' ? `<div class="meet" style="--c:${CAST[x].color}"><img src="${art(x, 'joy')}" alt="${CAST[x].name}"><div><p>${CAST[x].role} 담당</p><h2>${CAST[x].name}</h2><blockquote>${esc(CAST[x].join)}</blockquote><button class="big" data-close>반가워요</button></div></div>`
-    : `<div class="wow r4"><p>같은 모듈 네 개를 모았어요</p>${pic(x)}<h2>${esc(byId[x].name)}</h2><p>${byId[x].link}로 네 개가 하나처럼 움직여요. 조립 화면의 GPU 보드 칸에 있어요.</p><button class="big" data-close>받기</button></div>`); if ($('#pop').hidden) nextPop();
+  queue.push([k === 'met' ? x : null, k === 'met' ? `<div class="meet" style="--c:${CAST[x].color}"><img src="${art(x, 'joy')}" alt="${CAST[x].name}"><div><p>${CAST[x].role} 담당</p><h2>${CAST[x].name}</h2><blockquote>${esc(CAST[x].join)}</blockquote><button class="big" data-close>반가워요</button></div></div>`
+    : `<div class="wow r4"><p>같은 모듈 네 개를 모았어요</p>${pic(x)}<h2>${esc(byId[x].name)}</h2><p>${byId[x].link}로 네 개가 하나처럼 움직여요. 조립 화면의 GPU 보드 칸에 있어요.</p><button class="big" data-close>받기</button></div>`]); if ($('#pop').hidden) nextPop();
 }
-const nextPop = () => { if (queue.length) pop(queue.shift(), 'mini'); };
+const nextPop = () => { if (!queue.length) return; const [k, html] = queue.shift(); pop(html, 'mini'); if (k) speak(k, CAST[k].join, 0.2); else sfx.rare(4); };
 
 /* ---------------------------------------------------------------- jobs */
 const JOB_WAIT = 180e3;   // an emptied place gets its next job three minutes later
@@ -208,19 +207,20 @@ let who = null;
 function drawCast() {
   who = S.met.includes(who) ? who : S.partner; const c = CAST[who], n = love(who), l = lv(who), a = LEVELS[l - 1], z = LEVELS[l] ?? LEVELS[5], done = S.bond[who] || 0;
   $('#cast .in').innerHTML = `<div class="faces">${Object.entries(CAST).map(([k, x]) => (S.met.includes(k) ? `<button data-who="${k}" class="${k === who ? 'on' : ''}" style="--c:${x.color}"><span>${face(k, 72, 72)}</span>${x.name}</button>` : `<button disabled><span class="hid"></span>${x.role}</button>`)).join('')}</div>
-    <div class="who" style="--c:${c.color}"><img class="body" src="art/${who}.webp" alt="${c.name}"><div class="about"><small>${c.role} 담당</small><h1>${c.name}${done >= 3 ? '<i class="lover">연인</i>' : ''}</h1><p>${esc(c.who)}</p><div class="heart"><span>친밀도 ${l}</span><div class="bar"><i style="width:${l >= 6 ? 100 : (n - a) / (z - a) * 100}%"></i></div></div>
+    <div class="who" style="--c:${c.color}"><button class="touch" data-poke aria-label="${c.name}에게 말 걸기"><img class="body" src="art/${who}.webp" alt="${c.name}"></button><div class="about"><small>${c.role} 담당</small><h1>${c.name}${done >= 3 ? '<i class="lover">연인</i>' : ''}</h1><p>${esc(c.who)}</p><div class="heart"><span>친밀도 ${l}</span><div class="bar"><i style="width:${l >= 6 ? 100 : (n - a) / (z - a) * 100}%"></i></div></div>
     <ol class="perks">${[2, 3, 4, 5, 6].map((k) => `<li class="${l >= k ? 'ok' : ''}"><b>${k}</b>${LEVEL_GIFT[k]}</li>`).join('')}</ol><p class="perk"><b>함께 조립하면</b> ${c.perk}</p>
     <div class="tales">${BONDS[who].tales.map((t, i) => `<button class="alt" data-tale="${i}" ${i < done ? '' : 'disabled'}><b>${i < done ? esc(t.t) : '아직 잠겨 있어요'}</b><small>${i < done ? '다시 보기' : i === done && l >= AT[i] ? '메시지에 답하면 이어져요' : `친밀도 ${AT[i]}에 열려요`}</small></button>`).join('')}</div>${done >= 3 ? `<button class="keep" data-keep><img src="art/${who}-memory.webp" alt="${c.name}와 함께한 기념 장면"></button>` : ''}
     <div class="acts"><button class="big" data-talk ${S.energy ? '' : 'disabled'}>이야기하기 <small>${S.energy}번 가능</small></button><button class="alt" data-gift>선물하기</button><button class="alt" data-partner ${S.partner === who ? 'disabled' : ''}>${S.partner === who ? '지금 함께 조립 중' : '함께 조립하기'}</button></div>${S.energy ? '' : '<p class="fine">벤치를 돌리거나 다이를 세 개 열면 다시 이야기할 수 있어요.</p>'}<blockquote id="line">${esc(one(done >= 3 ? [...c.idle, ...BONDS[who].love, ...BONDS[who].love] : c.idle))}</blockquote></div></div>`;
 }
 function talk() {
   if (!S.energy) return; const c = CAST[who], i = (S.talked[who] || 0) % c.talk.length, [q, a, ok, yes, no] = c.talk[i], again = (S.talked[who] || 0) >= c.talk.length; S.energy--; S.talked[who] = (S.talked[who] || 0) + 1; save();
-  $('.acts').outerHTML = `<div class="ask"><p>${esc(q)}</p>${a.map((t, k) => [Math.random(), `<button class="alt" data-ans="${k}">${esc(t)}</button>`]).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join('')}</div>`; $('#line').hidden = true;
-  $$('[data-ans]').forEach((b) => { b.onclick = () => { const good = +b.dataset.ans === ok; $$('[data-ans]').forEach((x) => { x.disabled = true; x.classList.toggle('right', +x.dataset.ans === ok); }); (good ? sfx.coin : sfx.no)(); const l = $('#line'); l.hidden = false; l.textContent = good ? yes : no; feel(good ? 'joy' : 'sad'); addLove(who, good ? (again ? 6 : 12) : 4); setTimeout(() => { if (page === 'cast' && $('.ask')) $('.ask').insertAdjacentHTML('beforeend', '<button class="big" data-back>계속</button>'); }, 500); }; });
+  $('.acts').outerHTML = `<div class="ask"><p>${esc(q)}</p>${a.map((t, k) => [Math.random(), `<button class="alt" data-ans="${k}">${esc(t)}</button>`]).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join('')}</div>`; $('#line').hidden = true; speak(who, q); ready(who, yes); ready(who, no);
+  $$('[data-ans]').forEach((b) => { b.onclick = () => { const good = +b.dataset.ans === ok; $$('[data-ans]').forEach((x) => { x.disabled = true; x.classList.toggle('right', +x.dataset.ans === ok); }); (good ? sfx.coin : sfx.no)(); const l = $('#line'); l.hidden = false; l.textContent = good ? yes : no; speak(who, l.textContent, 0.25); feel(good ? 'joy' : 'sad'); addLove(who, good ? (again ? 6 : 12) : 4); setTimeout(() => { if (page === 'cast' && $('.ask')) $('.ask').insertAdjacentHTML('beforeend', '<button class="big" data-back>계속</button>'); }, 500); }; });
 }
+function poke() { const c = CAST[who], l = $('#line'), k = Math.random(); feel(k < 0.15 ? 'sad' : 'joy'); if (k < 0.4 || l.hidden || $('.ask')) { gasp(who, k < 0.25 ? 'oh' : 'heh'); return; } const t = one([...c.idle, ...((S.bond[who] || 0) >= 3 ? BONDS[who].love : [])].filter((x) => x !== l.textContent)); l.textContent = t; speak(who, t); }
 let feelT = 0; function feel(how) { const i = $('.body'); if (!i) return; swapArt(i, art(who, how)); clearTimeout(feelT); const w = who; feelT = setTimeout(() => { if (i.isConnected) swapArt(i, art(w)); }, 4200); }
 function gift() { pop(`<div class="gift"><h2>${CAST[who].name}에게 줄 선물</h2><p>실리콘 조각 ${num(S.si)}개가 있어요.</p>${Object.entries(GIFTS).map(([k, [n, cost]]) => `<button class="alt" data-give="${k}" ${S.si < cost ? 'disabled' : ''}>${n}<small>실리콘 ${cost}</small></button>`).join('')}</div>`, 'mini'); }
-function giveGift(k) { S.si -= GIFTS[k][1]; const fav = CAST[who].fav === k; closePop(); addLove(who, fav ? 20 : 8); drawCast(); feel('joy'); $('#line').textContent = CAST[who].gift + (fav ? ' (아주 마음에 들어 해요)' : ''); sfx.coin(); coin(); }
+function giveGift(k) { S.si -= GIFTS[k][1]; const fav = CAST[who].fav === k; closePop(); addLove(who, fav ? 20 : 8); drawCast(); feel('joy'); $('#line').textContent = CAST[who].gift + (fav ? ' (아주 마음에 들어 해요)' : ''); sfx.gift(); speak(who, CAST[who].gift, 0.3); coin(); }
 
 /* ---------------------------------------------------------------- the lounge: who dropped by, messages, stories */
 const STAY = 6 * 3600e3;   // the visitors change every six hours, and each can be patted once per visit
@@ -235,8 +235,8 @@ function drawLounge() {
   drawPhone(); badge();
 }
 function pat(k) {
-  const L = visitors(), first = !L.pat[k], c = CAST[k], el = $(`[data-pat="${k}"]`), img = $('img', el); L.pat[k] = 1; if (first) { addLove(k, 6); sfx.coin(); } else sfx.tap(); save(); $('i', el)?.remove(); swapArt(img, art(k, 'joy')); clearTimeout(img.t); img.t = setTimeout(() => { if (img.isConnected) swapArt(img, art(k)); }, 3600);
-  const a = $('#aside'); a.style.setProperty('--c', c.color); a.innerHTML = `<b>${c.name}${first ? '<em>친밀도 +6</em>' : ''}</b>${split(one((S.bond[k] || 0) >= 3 ? [...BONDS[k].pat, ...BONDS[k].love] : BONDS[k].pat))}`; const r = el.getBoundingClientRect(), R0 = $('#room').getBoundingClientRect(); a.style.left = Math.max(12, Math.min(R0.width - 262, r.left - R0.left + r.width / 2 - 125)) + 'px'; a.classList.add('on'); clearTimeout(a.t); a.t = setTimeout(() => a.classList.remove('on'), 4200);
+  const L = visitors(), first = !L.pat[k], c = CAST[k], el = $(`[data-pat="${k}"]`), img = $('img', el); L.pat[k] = 1; if (first) { addLove(k, 6); sfx.coin(); } else sfx.tap(); save(); $('i', el)?.remove(); swapArt(img, art(k, 'joy')); const words = one((S.bond[k] || 0) >= 3 ? [...BONDS[k].pat, ...BONDS[k].love] : BONDS[k].pat); speak(k, words, 0.1); clearTimeout(img.t); img.t = setTimeout(() => { if (img.isConnected) swapArt(img, art(k)); }, 3600);
+  const a = $('#aside'); a.style.setProperty('--c', c.color); a.innerHTML = `<b>${c.name}${first ? '<em>친밀도 +6</em>' : ''}</b>${split(words)}`; const r = el.getBoundingClientRect(), R0 = $('#room').getBoundingClientRect(); a.style.left = Math.max(12, Math.min(R0.width - 262, r.left - R0.left + r.width / 2 - 125)) + 'px'; a.classList.add('on'); clearTimeout(a.t); a.t = setTimeout(() => a.classList.remove('on'), 4200);
 }
 const heard = (k, n) => (S.said[k + n] ||= []);   // the answers given so far in one conversation
 const bubble = (k, t) => `<p class="hers">${split(t)}</p>`, mine = (t) => `<p class="ours">${esc(t)}</p>`;
@@ -249,18 +249,19 @@ function drawPhone(fresh = 0) {
   el.style.setProperty('--c', c.color); el.innerHTML = `<header><button data-chats aria-label="메시지 목록">목록</button><b>${c.name}</b></header><div class="log">${old}${now ? `<h3>오늘</h3>` : ''}</div><div class="reply"></div>`; const log = $('.log', el), rep = $('.reply', el), down = () => { log.scrollTop = log.scrollHeight; };
   const end = () => { rep.innerHTML = !now ? `<p>${done >= 3 ? '모든 인연 스토리를 봤어요.' : `친밀도 ${AT[done]}이 되면 다음 메시지가 와요.`}</p>` : now.ask ? ['a', 'b'].map((x) => `<button class="alt" data-say="${x}">${esc(now.ask[x])}</button>`).join('') : `<button class="big" data-meet>${c.name} 만나러 가기</button>`; down(); };
   if (!now) { end(); return; } const from = fresh ? Math.max(0, now.out.length - fresh) : S.said[k + n + 'seen'] ? now.out.length : 0; S.said[k + n + 'seen'] = 1; log.insertAdjacentHTML('beforeend', now.out.slice(0, from).join('')); down();
-  let i = from; const step = () => { if (i >= now.out.length) { end(); return; } log.insertAdjacentHTML('beforeend', '<p class="hers dots"><i></i><i></i><i></i></p>'); down(); typeT = setTimeout(() => { $('.dots', log)?.remove(); log.insertAdjacentHTML('beforeend', now.out[i++]); sfx.tap(); down(); typeT = setTimeout(step, 260); }, 620); }; step();
+  let i = from; const step = () => { if (i >= now.out.length) { end(); return; } log.insertAdjacentHTML('beforeend', '<p class="hers dots"><i></i><i></i><i></i></p>'); down(); typeT = setTimeout(() => { $('.dots', log)?.remove(); log.insertAdjacentHTML('beforeend', now.out[i++]); sfx.msg(); down(); typeT = setTimeout(step, 260); }, 620); }; step();
 }
 function answer(x) { const k = talkTo, n = nextTale(k); if (n < 0) return; const before = thread(k, n).out.length; heard(k, n).push(x); save(); drawPhone(thread(k, n).out.length - before - 1); }
+const bare = (x) => x.replace(/^[*+-]/, '');
 /* a story: one line at a time over the whole screen */
 function tale(k, n, again = false) {
   const T = BONDS[k].tales[n], c = CAST[k], last = n === 2, el = $('#tale'), lines = [...T.tale]; let i = -1, lock = false; clearTimeout(typeT);
   el.style.setProperty('--c', c.color); el.className = last ? 'last' : ''; el.innerHTML = `<div class="back" style="background-image:url(art/${last ? k + '-memory' : n ? 'lounge' : 'workshop'}.webp)"></div>${last ? '' : `<img class="her" src="${art(k)}" alt="${c.name}">`}<button class="skip" data-taleskip>건너뛰기</button><div class="words" data-talenext role="button" tabindex="0"><b></b><p></p><div class="opts"></div></div>`; el.hidden = false; const name = $('.words b', el), text = $('.words p', el), opts = $('.opts', el), her = $('.her', el);
-  const finish = () => { el.hidden = true; el.innerHTML = ''; el.next = null; if (again) return; S.bond[k] = Math.max(S.bond[k] || 0, n + 1); S.si += last ? 120 : 40; save(); coin(); addLove(k, 20); sfx.rare(last ? 4 : 2); if (last) { pop(`<div class="wow r4"><p>${c.name}와 연인이 되었어요</p><img class="cg" src="art/${k}-memory.webp" alt="기념 장면"><p>기념 장면을 동료 화면에서 언제든 다시 볼 수 있어요. 실리콘 120개를 받았어요.</p><button class="big" data-close>좋아요</button></div>`); } else toast(`인연 스토리 '${T.t}'를 봤어요. 실리콘 +40`); if (page === 'lounge') drawLounge(); else if (page === 'cast') drawCast(); };
+  hold(true); const finish = () => { hush(); hold(false); el.hidden = true; el.innerHTML = ''; el.next = null; if (again) return; S.bond[k] = Math.max(S.bond[k] || 0, n + 1); S.si += last ? 120 : 40; save(); coin(); addLove(k, 20); sfx.rare(last ? 4 : 2); if (last) { pop(`<div class="wow r4"><p>${c.name}와 연인이 되었어요</p><img class="cg" src="art/${k}-memory.webp" alt="기념 장면"><p>기념 장면을 동료 화면에서 언제든 다시 볼 수 있어요. 실리콘 120개를 받았어요.</p><button class="big" data-close>좋아요</button></div>`); } else toast(`인연 스토리 '${T.t}'를 봤어요. 실리콘 +40`); if (page === 'lounge') drawLounge(); else if (page === 'cast') drawCast(); };
   el.next = () => {
     if (lock) return; if (++i >= lines.length) { finish(); return; } const x = lines[i];
-    if (typeof x !== 'string') { lock = true; opts.innerHTML = ['a', 'b'].map((q) => `<button class="alt" data-opt="${q}">${esc(x[q])}</button>`).join(''); $$('button', opts).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); lines.splice(i + 1, 0, x['r' + b.dataset.opt]); opts.innerHTML = ''; lock = false; sfx.tap(); $('.words', el).focus(); el.next(); }; }); return; }
-    const m = '*+-'.includes(x[0]) ? x[0] : '', t = m ? x.slice(1) : x; name.textContent = m === '*' ? '' : c.name; text.className = m === '*' ? 'told' : ''; text.innerHTML = split(t).replace(/^<br>/, ''); if (her) swapArt(her, art(k, m === '+' ? 'joy' : m === '-' ? 'sad' : ''));
+    if (typeof x !== 'string') { lock = true; for (const q of ['ra', 'rb']) ready(k, bare(x[q])); opts.innerHTML = ['a', 'b'].map((q) => `<button class="alt" data-opt="${q}">${esc(x[q])}</button>`).join(''); $$('button', opts).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); lines.splice(i + 1, 0, x['r' + b.dataset.opt]); opts.innerHTML = ''; lock = false; sfx.tap(); $('.words', el).focus(); el.next(); }; }); return; }
+    const m = '*+-'.includes(x[0]) ? x[0] : '', t = m ? x.slice(1) : x; name.textContent = m === '*' ? '' : c.name; text.className = m === '*' ? 'told' : ''; text.innerHTML = split(t).replace(/^<br>/, ''); if (m === '*') hush(); else speak(k, t); const y = lines.slice(i + 1).find((z) => typeof z !== 'string' || z[0] !== '*'); if (typeof y === 'string') ready(k, bare(y)); if (her) swapArt(her, art(k, m === '+' ? 'joy' : m === '-' ? 'sad' : ''));
   }; el.done = finish; el.next(); $('.words', el).focus();
 }
 
@@ -273,7 +274,7 @@ function drawBook() {
 }
 function sheet(id) {
   const p = byId[id], mine = S.items.filter((x) => x.id === id).sort((a, b) => b.q - a.q), u = used(), c = CAST[ownerOf(p)], seen = S.seen[id];
-  const facts = { cpu: [['소켓', SOCKET_NAME(p.socket)], ['코어 / 스레드', `${p.cores} / ${p.threads}`], ['클럭', p.ghz + 'GHz'], ['최대 전력', p.watts + 'W'], ['싱글 / 멀티', `${num(p.st)} / ${num(p.mt)}`], ['내장 그래픽', p.igpu ? '있음' : '없음'], ['오버클럭', p.k ? '가능' : '불가']], board: [['소켓', SOCKET_NAME(p.socket)], ['램', `DDR${p.ddr}, 슬롯 ${p.dimms}개`], ['PCIe', `${p.pcie}.0, x16 ${p.x16}개`], ['전원부', `${p.vrm}W까지`], ['등급', { H: 'H, 기본형', B: 'B, 보급형', Z: 'Z/X, 고급형', E: '워크스테이션' }[p.cls]]], gpu: [['VRAM', p.vram + 'GB'], ['대역폭', num(p.bw) + 'GB/s'], ['그래픽 점수', num(p.ts || 0)], ['전력', p.watts + 'W'], ['두께', p.slots + '슬롯'], ['디자인', p.fe ? (p.year >= 2016 ? '파운더스 에디션' : '레퍼런스') : '파운더스가 없어 일반형']], server: [['메모리', `${p.hbm ? 'HBM ' : ''}${p.vram}GB`], ['대역폭', num(p.bw || 0) + 'GB/s'], ['HBM 개수', p.hbm || '없음'], ['연산 칩', p.dies + '개'], ['전력', p.watts + 'W' + (GUESSED_WATTS.includes(p.name) ? ' (추정)' : '')], ['형태', p.module ? p.form?.toUpperCase() + ' 모듈' : 'PCIe 카드']], ram: [['세대', 'DDR' + p.ddr], ['속도', num(p.mts || 0) + 'MT/s'], ['용량', `두 장 ${p.gb}GB`]], cooler: [['식히는 양', p.cap + 'W'], ['큰 소켓', p.big ? '맞아요' : '안 맞아요']], psu: [['용량', num(p.watts || 0) + 'W'], ['효율', Math.round((p.eff || 0) * 100) + '%'], ['54V', p.srv ? '나와요' : '없음']], carrier: [['연결', p.link], ['자리', `${p.form?.toUpperCase()} 4개`], ['얻는 법', '같은 모듈 4개 모으기']] }[p.kind];
+  const facts = { cpu: [['소켓', SOCKET_NAME(p.socket)], ['코어 / 스레드', `${p.cores} / ${p.threads}`], ['클럭', p.ghz + 'GHz'], ['최대 전력', p.watts + 'W'], ['싱글 / 멀티', `${num(p.st)} / ${num(p.mt)}`], ['내장 그래픽', p.igpu ? '있음' : '없음'], ['오버클럭', p.k ? '가능' : '불가']], board: [['소켓', SOCKET_NAME(p.socket)], ['램', `DDR${p.ddr}, 슬롯 ${p.dimms}개`], ['PCIe', `${p.pcie}.0, x16 ${p.x16}개`], ['M.2', p.m2 ? `PCIe ${p.m2gen}.0, ${p.m2}개` : '없음'], ['전원부', `${p.vrm}W까지`], ['등급', { H: 'H, 기본형', B: 'B, 보급형', Z: 'Z/X, 고급형', E: '워크스테이션' }[p.cls]]], gpu: [['VRAM', p.vram + 'GB'], ['대역폭', num(p.bw) + 'GB/s'], ['그래픽 점수', num(p.ts || 0)], ['전력', p.watts + 'W'], ['두께', p.slots + '슬롯'], ['디자인', p.fe ? (p.year >= 2016 ? '파운더스 에디션' : '레퍼런스') : '파운더스가 없어 일반형']], server: [['메모리', `${p.hbm ? 'HBM ' : ''}${p.vram}GB`], ['대역폭', num(p.bw || 0) + 'GB/s'], ['HBM 개수', p.hbm || '없음'], ['연산 칩', p.dies + '개'], ['전력', p.watts + 'W' + (GUESSED_WATTS.includes(p.name) ? ' (추정)' : '')], ['형태', p.module ? p.form?.toUpperCase() + ' 모듈' : 'PCIe 카드']], ssd: [['연결', p.form === 'm2' ? `M.2, PCIe ${p.pcie}.0 x4` : 'SATA'], ['용량', R.size(p.tb || 0)], ['이어 읽기', num(p.seq || 0) + 'MB/s'], ['흩어진 작은 읽기', (p.rnd || 0) + 'MB/s'], ['전력', p.watts + 'W']], hdd: [['회전 속도', num(p.rpm || 0) + 'rpm'], ['용량', R.size(p.tb || 0)], ['이어 읽기', num(p.seq || 0) + 'MB/s'], ['흩어진 작은 읽기', (p.rnd || 0) + 'MB/s'], ['전력', p.watts + 'W']], ram: [['세대', 'DDR' + p.ddr], ['속도', num(p.mts || 0) + 'MT/s'], ['용량', `두 장 ${p.gb}GB`]], cooler: [['식히는 양', p.cap + 'W'], ['큰 소켓', p.big ? '맞아요' : '안 맞아요']], psu: [['용량', num(p.watts || 0) + 'W'], ['효율', Math.round((p.eff || 0) * 100) + '%'], ['54V', p.srv ? '나와요' : '없음']], carrier: [['연결', p.link], ['자리', `${p.form?.toUpperCase()} 4개`], ['얻는 법', '같은 모듈 4개 모으기']] }[p.kind];
   pop(`<div class="part"><canvas></canvas><div><div>${rTag(p.rar)} ${p.year ? `<span class="yr">${p.year}년</span>` : ''}</div><h2>${esc(p.name)}</h2><dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="fine">${R.Q_MEANS[p.kind]}</p>
     ${mine.length ? `<ul class="mine">${mine.map((x) => `<li>${qTag(x.q)}<em>${u.has(x.u) ? '작업대에 있음' : R.qWord(x.q)}</em>${u.has(x.u) || p.kind === 'carrier' ? '' : `<button data-scrap="${x.u}">분해 <small>실리콘 +${R.SCRAP[p.rar]}</small></button>`}</li>`).join('')}</ul>` : `<p>${seen ? '지금은 가진 게 없어요.' : `아직 못 찾았어요. ${c ? c.name + '의 부품이에요.' : ''}`}</p>`}
     ${p.kind === 'carrier' ? '' : `<button class="big" data-craft="${p.id}" ${S.si < R.CRAFT[p.rar] ? 'disabled' : ''}>골라서 제작 <small>실리콘 ${num(R.CRAFT[p.rar])}</small></button>`}</div></div>`, 'wide'); try { stand = new Stand($('.part canvas')); stand.show(p); } catch (_) { /* no 3D here */ }
@@ -287,29 +288,31 @@ function closePop() { const el = $('#pop'); if (el.hidden) return; el.hidden = t
 /* ================================================================ clicks */
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button, [data-close]'); if (e.target.id === 'pop' && !$('.run') && !$('.paste')) { closePop(); return; } if (!t) return; const d = t.dataset;
-  if (d.go) { sfx.tap(); go(d.go); } else if (d.tab) { tab = d.tab; sfx.tap(); drawBuild(); } else if (d.u) { if (!dragged) mount(d.u); } else if (d.off) unmount(d.off); else if (d.look) sheet(itemAt(d.look).id);
+  if (d.go) { sfx.page(); go(d.go); if (d.go === 'cast') speak(who, $('#line').textContent); } else if (d.tab) { tab = d.tab; sfx.tap(); drawBuild(); } else if (d.u) { if (!dragged) mount(d.u); } else if (d.off) unmount(d.off); else if (d.look) sheet(itemAt(d.look).id);
   else if ('close' in d) closePop(); else if ('farm' in d) { farm(true); closePop(); } else if ('claim' in d) { farm(false); drawJobs(); }
   else if (d.die) openDie(+d.die); else if (d.host) { S.host = d.host; shown = null; sfx.tap(); save(); drawWafer(); }
-  else if (d.job) { const j = S.jobs[d.job], b = S.build; if (R.post(b).some((x) => x.bad) || R.jobMiss(j, R.bench(b), b)) return; S.credit += j.pay; S.si += 15; S.done++; emptyJob(+d.job); addLove(j.from, 8); sfx.coin(); toast(`${CAST[j.from].name}의 의뢰를 해결했어요. 크레딧 +${num(j.pay)}, 실리콘 +15`); fillJobs(); drawJobs(); coin(); }
+  else if (d.job) { const j = S.jobs[d.job], b = S.build; if (R.post(b).some((x) => x.bad) || R.jobMiss(j, R.bench(b), b)) return; S.credit += j.pay; S.si += 15; S.done++; emptyJob(+d.job); addLove(j.from, 8); sfx.pay(); gasp(j.from, 'heh', 0.4); toast(`${CAST[j.from].name}의 의뢰를 해결했어요. 크레딧 +${num(j.pay)}, 실리콘 +15`); fillJobs(); drawJobs(); coin(); }
   else if (d.swap) { emptyJob(+d.swap); sfx.tap(); drawJobs(); }
-  else if (d.who) { who = d.who; sfx.tap(); drawCast(); } else if ('talk' in d) talk(); else if ('back' in d) drawCast(); else if ('gift' in d) gift(); else if (d.give) giveGift(d.give); else if ('partner' in d) { S.partner = who; save(); drawCast(); toast(`조립 파트너를 ${CAST[who].name}로 바꿨어요. ${CAST[who].perk}.`); }
+  else if (d.who) { who = d.who; sfx.tap(); drawCast(); speak(who, $('#line').textContent); } else if ('poke' in d) poke(); else if ('talk' in d) talk(); else if ('back' in d) drawCast(); else if ('gift' in d) gift(); else if (d.give) giveGift(d.give); else if ('partner' in d) { S.partner = who; save(); drawCast(); toast(`조립 파트너를 ${CAST[who].name}로 바꿨어요. ${CAST[who].perk}.`); }
   else if (d.pat) pat(d.pat); else if (d.chat) { talkTo = d.chat; sfx.tap(); drawPhone(); } else if ('chats' in d) { talkTo = null; sfx.tap(); drawPhone(); } else if (d.say) { sfx.tap(); answer(d.say); } else if ('meet' in d) tale(talkTo, nextTale(talkTo)); else if (d.tale) tale(who, +d.tale, true); else if ('taleskip' in d) $('#tale').done?.();
   else if ('keep' in d) { const w = S.wall === who; pop(`<div class="wow"><img class="cg" src="art/${who}-memory.webp" alt="${CAST[who].name}와 함께한 기념 장면"><div class="row"><button class="big" data-close>닫기</button><button class="alt" data-wall="${w ? '' : who}">${w ? '작업실 배경으로 되돌리기' : '조립 화면 배경으로 쓰기'}</button></div></div>`); } else if ('wall' in d) { S.wall = d.wall || null; save(); wall(); closePop(); toast(S.wall ? '조립 화면 배경을 바꿨어요.' : '작업실 배경으로 되돌렸어요.'); }
   else if (d.kind) { kind = d.kind; sfx.tap(); drawBook(); } else if (d.part) sheet(d.part);
-  else if (d.scrap) { const i = S.items.findIndex((x) => x.u === +d.scrap), p = P(S.items[i]); S.items.splice(i, 1); S.si += R.SCRAP[p.rar]; sfx.snap(); save(); coin(); sheet(p.id); if (page === 'book') drawBook(); }
-  else if (d.craft) { const p = byId[d.craft]; if (S.si < R.CRAFT[p.rar]) return; S.si -= R.CRAFT[p.rar]; const { it, news } = give(p.id, R.rollQ(62)); save(); coin(); sfx.rare(p.rar); reveal(it); for (const [k, x] of news) meet(k, x); if (page === 'book') drawBook(); }
-  else if (t.id === 'go') power(); else if (t.id === 'view') bench?.home(S.build); else if (t.id === 'mute') { S.mute = !S.mute; save(); mute(); } else if (t.id === 'swapw') swapWafer(); else if (t.id === 'scrapn') scrapLow(); else if (t.id === 'yes') { const f = yes; yes = null; closePop(); f?.(); }
+  else if (d.scrap) { const i = S.items.findIndex((x) => x.u === +d.scrap), p = P(S.items[i]); S.items.splice(i, 1); S.si += R.SCRAP[p.rar]; sfx.scrap(); save(); coin(); sheet(p.id); if (page === 'book') drawBook(); }
+  else if (d.craft) { const p = byId[d.craft]; if (S.si < R.CRAFT[p.rar]) return; S.si -= R.CRAFT[p.rar]; const { it, news } = give(p.id, R.rollQ(62)); save(); coin(); sfx.snap(); sfx.rare(p.rar, 0.25); react(it); reveal(it); for (const [k, x] of news) meet(k, x); if (page === 'book') drawBook(); }
+  else if (t.id === 'go') power(); else if (t.id === 'view') bench?.home(S.build); else if (t.id === 'mute') sounds(); else if ('hush' in d) { S.mute = !S.mute; save(); volume(); sounds(); } else if (t.id === 'swapw') swapWafer(); else if (t.id === 'scrapn') scrapLow(); else if (t.id === 'yes') { const f = yes; yes = null; closePop(); f?.(); }
 });
 let yes = null; const ask = (text, label, f) => { yes = f; pop(`<div class="fail"><h2>${text}</h2><div class="row"><button class="big" id="yes">${label}</button><button class="alt" data-close>그만두기</button></div></div>`, 'mini'); };
 const wall = () => { document.body.style.setProperty('--wall', `url(art/${S.wall ? S.wall + '-memory' : 'workshop'}.webp)`); };
 $('#tale').addEventListener('click', (e) => { if (!e.target.closest('button')) { sfx.tap(); $('#tale').next?.(); } }); $('#tale').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) { e.preventDefault(); $('#tale').next?.(); } });
-const mute = () => { $('#mute').textContent = S.mute ? '소리 켜기' : '소리 끄기'; };
-function swapWafer() { const w = wafer(), left = w.dies.some((d, i) => byId[d].rar >= 3 && !w.open.includes(i)), cost = w.open.length && !left ? 0 : R.WAFER_COST; if (S.credit < cost) { toast('크레딧이 모자라요.'); sfx.no(); return; } const f = () => { S.credit -= cost; S.wafers[S.host] = R.newWafer(hostKinds(S.host), S.wish); shown = null; save(); sfx.snap(); drawWafer(); }; if (cost) ask(`SSR이 아직 숨어 있어요. ${num(cost)} 크레딧을 내고 바꿀까요?`, '바꾸기', f); else f(); }
+const SOUNDS = { music: '배경음악', voice: '목소리', sfx: '효과음' };
+function sounds() { pop(`<div class="vols"><h2>소리</h2>${Object.entries(SOUNDS).map(([k, n]) => `<label>${n}<input type="range" min="0" max="100" value="${Math.round(S.vol[k] * 100)}" data-vol="${k}" ${S.mute ? 'disabled' : ''}></label>`).join('')}<div class="row"><button class="big" data-close>닫기</button><button class="alt" data-hush>${S.mute ? '소리 켜기' : '모두 끄기'}</button></div></div>`, 'mini'); }
+function swapWafer() { const w = wafer(), left = w.dies.some((d, i) => byId[d].rar >= 3 && !w.open.includes(i)), cost = w.open.length && !left ? 0 : R.WAFER_COST; if (S.credit < cost) { toast('크레딧이 모자라요.'); sfx.no(); return; } const f = () => { S.credit -= cost; S.wafers[S.host] = R.newWafer(hostKinds(S.host), S.wish); shown = null; save(); sfx.swap(); drawWafer(); }; if (cost) ask(`SSR이 아직 숨어 있어요. ${num(cost)} 크레딧을 내고 바꿀까요?`, '바꾸기', f); else f(); }
 function scrapLow() {   // spare N and R parts, keeping the best of each
   const u = used(), best = {}; for (const x of S.items) if (!best[x.id] || x.q > best[x.id].q) best[x.id] = x; const out = S.items.filter((x) => P(x).rar <= 1 && !u.has(x.u) && best[x.id] !== x && !P(x).module); if (!out.length) { toast('겹치는 N, R 부품이 없어요.'); return; }
-  const n = out.reduce((a, x) => a + R.SCRAP[P(x).rar], 0); ask(`겹치는 N, R 부품 ${out.length}개를 분해할까요? 실리콘 ${num(n)}개를 받아요.`, '분해하기', () => { const s = new Set(out); S.items = S.items.filter((x) => !s.has(x)); S.si += n; save(); coin(); sfx.snap(); go(page); });
+  const n = out.reduce((a, x) => a + R.SCRAP[P(x).rar], 0); ask(`겹치는 N, R 부품 ${out.length}개를 분해할까요? 실리콘 ${num(n)}개를 받아요.`, '분해하기', () => { const s = new Set(out); S.items = S.items.filter((x) => !s.has(x)); S.si += n; save(); coin(); sfx.scrap(); go(page); });
 }
-document.addEventListener('input', (e) => { const k = e.target.dataset?.oc; if (k) { S.build[k] = +e.target.value; e.target.nextElementSibling.textContent = `+${e.target.value}%`; lastRun = null; save(); const w = R.power(S.build); $('#watt b').textContent = `${num(w.total)}W${w.limit ? ` / ${num(w.limit)}W` : ''}`; } });
+document.addEventListener('change', (e) => { const k = e.target.dataset?.vol; if (k === 'voice') gasp(S.partner, 'heh'); else if (k === 'sfx') sfx.snap(); });
+document.addEventListener('input', (e) => { const v = e.target.dataset?.vol; if (v) { S.vol[v] = e.target.value / 100; save(); volume(); return; } const k = e.target.dataset?.oc; if (k) { S.build[k] = +e.target.value; e.target.nextElementSibling.textContent = `+${e.target.value}%`; lastRun = null; save(); const w = R.power(S.build); $('#watt b').textContent = `${num(w.total)}W${w.limit ? ` / ${num(w.limit)}W` : ''}`; } });
 $('#wish').addEventListener('change', (e) => { S.wish = e.target.value || null; save(); toast(S.wish ? `다음 웨이퍼부터 ${SOCKET_NAME(S.wish)} 부품이 세 배 자주 나와요.` : '지정한 소켓을 풀었어요.'); });
 $('#wafer').addEventListener('contextmenu', (e) => { const i = e.target.closest('[data-die]')?.dataset.die; if (i === undefined) return; e.preventDefault(); const w = wafer(); w.mark = (w.mark || []).includes(+i) ? w.mark.filter((x) => x !== +i) : [...(w.mark || []), +i]; save(); drawWafer(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('.run')) closePop(); });
@@ -324,7 +327,8 @@ const letGo = (e) => { if (drag?.el) { drag.el.remove(); if (e.type === 'pointer
 function layout() { const w = innerWidth, h = innerHeight; if (!bench || page !== 'build') return; const wide = w >= 900, low = h - $('#shelf').offsetTop, s = $('.spec'), top = wide ? 66 : s.offsetTop + s.offsetHeight; $('#guide').style.bottom = low + 'px'; s.style.maxHeight = wide ? h - low - s.offsetTop - 12 + 'px' : ''; bench.size(w, h, wide ? -40 : 0, (low - top) / 2); }
 addEventListener('resize', layout);
 try { bench = new Bench($('#stage'), { onPick: (key) => { if (running || page !== 'build') return; const k = key?.startsWith('ram') ? key.replace(/b$/, '') : key, it = k && itemAt(k); if (!it) return; const p = P(it); mood(ownerOf(p), 'idle'); pop(`<div class="wow r${p.rar}">${pic(p.id)}<h2>${esc(p.name)}</h2><p>${esc(R.brief(p))}</p><div>${rTag(p.rar)}${qTag(it.q)}</div><div class="row"><button class="big" data-close>그대로 두기</button><button class="alt" data-off="${k}">빼기</button></div></div>`, 'mini'); } }); bench.landed = () => sfx.snap(); } catch (err) { console.error(err); toast('이 브라우저에서는 3D 화면을 띄울 수 없어요. 조립은 목록으로 할 수 있어요.'); }
+if (S.items.length && !S.items.some((x) => ['ssd', 'hdd'].includes(P(x).kind))) { const { it } = give('hdd:caviar-blue-500gb', 66); S.build = R.put(S.build, it).b || S.build; save(); }   // a save from before there were drives
 if (!S.items.length) { STARTER.forEach((id) => give(id, 66)); save(); }
-mute(); wall(); badge(); go('build'); drawBuild(true); bench?.home(S.build); mood(S.partner, S.intro ? 'idle' : 'join');
+wall(); badge(); go('build'); drawBuild(true); bench?.home(S.build); mood(S.partner, S.intro ? 'idle' : 'join');
 if (!S.intro) { S.intro = 1; save(); pop(`<div class="meet" style="--c:${CAST.matera.color}"><img src="art/matera.webp" alt="Matera"><div><p>처음 오셨군요</p><h2>Haremware</h2><p>웨이퍼에서 부품을 뽑아 작업대에서 직접 조립하고, 벤치를 돌려 티어를 올리는 게임이에요. 부품마다 맡은 사람이 있고, 가까워지면 메시지가 와요.</p><p>첫 PC에 쓸 부품을 한 벌 챙겨 뒀어요. 아래 칸에서 <b>메인보드</b>부터 눌러 보세요.</p><button class="big" data-close>조립 시작</button></div></div>`, 'mini'); } else if (farmDue() > 20) farm(false);
 if (/[?&]test\b/.test(location.search)) Object.assign(window, { S, R, bench, byId, PARTS, go, mount, unmount, power, give, drawBuild, openDie, wafer, store, used, paste, tale, addLove, pat, answer, drawLounge });

@@ -12,12 +12,15 @@ export const Q_MEANS = {
   cpu: '높을수록 낮은 전압으로 버텨서 오버클럭 여유가 크고 덜 뜨거워요.', gpu: '높을수록 부스트 클럭이 오래 유지되고 오버클럭 여유가 커요.',
   server: '높을수록 부스트 클럭이 오래 유지돼요.', ram: '높을수록 램타이밍을 더 조일 수 있어요.', board: '높을수록 전원부가 더 많은 전력을 버텨요.',
   cooler: '높을수록 바닥면이 평평해서 열을 더 잘 옮겨요.', psu: '높을수록 순간 전력에 여유가 있어요.', carrier: '',
+  ssd: '높을수록 꽉 채워 써도 느려지지 않아요.', hdd: '높을수록 불량 섹터가 적고 읽는 속도가 고르게 나와요.',
 };
 
-/* ---------- a build: { board, cpu, cooler, psu: item | null, ram: [items], gpu: [items], carrier, ocC, ocG }
+/* ---------- a build: { board, cpu, cooler, psu: item | null, ram: [items], gpu: [items], disk: [items], carrier, ocC, ocG }
    an item is { id, q }. gpu holds cards in slot order; with a carrier, mods holds its four modules */
 export const P = (it) => (it ? byId[it.id] : null);
-export const emptyBuild = () => ({ board: null, cpu: null, cooler: null, psu: null, ram: [], gpu: [], carrier: null, mods: [], ocC: 0, ocG: 0 });
+export const emptyBuild = () => ({ board: null, cpu: null, cooler: null, psu: null, ram: [], gpu: [], disk: [], carrier: null, mods: [], ocC: 0, ocG: 0 });
+export const BAYS = 4;   // SATA drives stand in a rack of four
+const isDisk = (p) => p.kind === 'ssd' || p.kind === 'hdd', inM2 = (b) => b.disk.filter((x) => P(x).form === 'm2').length;
 
 /** Can this part go on now? '' when it can, otherwise the reason, in the player's words. */
 export function whyNot(b, part) {
@@ -41,6 +44,10 @@ export function whyNot(b, part) {
       if (part.ddr !== bd.ddr) return `홈 위치가 달라요. 이 보드는 DDR${bd.ddr}만 들어가요.`;
       if ((b.ram.length + 1) * 2 > bd.dimms) return '램 슬롯이 꽉 찼어요.';
       return '';
+    case 'ssd': case 'hdd':
+      if (!bd) return '보드부터 올려야 해요.';
+      if (part.form === 'm2') return !bd.m2 ? `${bd.year}년에 나온 이 보드에는 M.2 자리가 없어요. SATA 드라이브를 달아 주세요.` : inM2(b) >= bd.m2 ? 'M.2 자리가 꽉 찼어요.' : '';
+      return b.disk.length - inM2(b) >= BAYS ? 'SATA 드라이브는 네 개까지 달 수 있어요.' : '';
     case 'carrier':
       if (!bd) return '보드부터 올려야 해요.';
       return b.carrier ? 'GPU 보드가 이미 있어요.' : '';
@@ -73,6 +80,7 @@ export function post(b) {
   if (!bd) no('보드가 없어요.');
   if (!cpu) no('CPU가 없어요. 진단 코드 00에서 멈춰요.');
   if (!b.ram.length) no('램이 없어요. 진단 코드 55에서 삐 소리만 나요.');
+  if (!b.disk.length) no('드라이브가 없어요. 부팅할 장치를 찾지 못해요.');
   if (!psu) no('파워가 없어서 전기가 안 들어와요.');
   if (cpu && !b.cooler) no('쿨러가 없어요. 켜자마자 과열로 꺼져요.');
   const cards = b.gpu.map(P);
@@ -89,6 +97,9 @@ export function post(b) {
   if (h.vrm < 0.985) hm(`${bd.name} 보드의 전원부가 뜨거워서 CPU 클럭이 떨어져요.`);
   if (h.cool < 0.985) hm('쿨러가 CPU 열을 다 못 잡아서 클럭이 떨어져요.');
   if (b.ram.reduce((a, r) => a + P(r).gb, 0) < 8) hm('램이 8GB보다 적어서 게임이 자주 끊겨요.');
+  const d = P(bootDisk(b)); if (d.kind === 'hdd') hm('윈도우가 HDD에 있어서 게임을 켤 때마다 한참 기다려야 해요.');
+  if (d.form === 'm2' && d.pcie > bd.m2gen) hm(`${d.name}은 PCIe ${d.pcie}.0인데 보드의 M.2가 ${bd.m2gen}.0이라 제 속도가 안 나와요.`);
+  if (space(b) < 0.3) hm('저장 공간이 작아서 큰 게임은 하나밖에 못 깔아요.');
   if (b.gpu.some((it) => P(it).kind === 'server' && P(it).watts > 100)) hm('서버 카드는 팬이 없어서 작업대 선풍기로 식히고 있어요.');
   return out;
 }
@@ -100,10 +111,19 @@ export const mainCard = (b) => b.gpu.reduce((best, it) => (P(it).kind === 'gpu' 
 const coolCap = (b) => P(b.cooler).cap * (0.92 + b.cooler.q / 600) * (b.perk === 'cooler' ? 1.12 : 1) * (b.paste || 1);
 const cpuWatts = (b) => { const c = P(b.cpu); return c.watts * (1.06 - b.cpu.q / 1000) * (1 + b.ocC / 100) ** 2.4; };
 
+/* ---------- drives. The bus may be slower than the drive: SATA by version, M.2 by PCIe generation (four lanes) */
+const SATA = [0, 145, 280, 560], M2 = { 2: 1600, 3: 3500, 4: 7450, 5: 15000 };
+/** how fast a drive really reads here: long reads and small ones, in MB/s */
+export function diskSpeed(b, it) { const p = P(it), bd = P(b.board), q = 0.97 + it.q / 2000, k = p.kind === 'hdd' && b.perk === 'hdd' ? 1.15 : 1; return { seq: Math.min(p.seq * q * k, p.form === 'm2' ? M2[Math.min(p.pcie, bd.m2gen)] : SATA[bd.sata]), rnd: p.rnd * q * k }; }
+const waitFor = ({ seq, rnd }, gb = 6) => gb * 1000 / seq + 110 / (rnd + 3);   // seconds to read a game's level: one long read and many small ones
+export const bootDisk = (b) => b.disk.reduce((a, it) => (!a || waitFor(diskSpeed(b, it)) < waitFor(diskSpeed(b, a)) ? it : a), null);
+export const space = (b) => b.disk.reduce((a, it) => a + P(it).tb, 0);
+export const size = (tb) => (tb >= 1 ? `${Math.round(tb * 10) / 10}TB` : `${Math.round(tb * 1000)}GB`);
+
 export function power(b) {
   const cpu = b.cpu ? cpuWatts(b) : 0, m = mainCard(b);
   const gpu = b.gpu.concat(b.mods).reduce((a, it) => a + P(it).watts * (it === m ? 1 + b.ocG / 60 : 1), 0);
-  const rest = (b.board ? 35 : 0) + b.ram.length * 6 + (b.carrier ? 180 : 0);
+  const rest = (b.board ? 35 : 0) + b.ram.length * 6 + b.disk.reduce((a, it) => a + P(it).watts, 0) + (b.carrier ? 180 : 0);
   const limit = b.psu ? P(b.psu).watts * (0.95 + b.psu.q / 1000) * (b.perk === 'psu' ? 1.08 : 1) : 0;
   return { cpu: Math.round(cpu), gpu: Math.round(gpu), rest, total: Math.round(cpu + gpu + rest), limit: Math.round(limit) };
 }
@@ -158,10 +178,14 @@ export function bench(b) {
   ai += mt / 60;
   const model = Math.floor(aiVram * 1.6);   // billions of weights at 4 bits, some room left for the rest
 
-  const game = res['1440p'].fps / 170 * 1000, work = (mt / 40000) ** 0.62 * 1000, aiScore = (ai / 15500) ** 0.55 * 1000;
+  // the drive: how long a game takes to open, and a model to load. A slow one drags on everything a little
+  const dk = bootDisk(b), sp = diskSpeed(b, dk), load = (4.5 * (2310 / st) ** 0.7 + waitFor(sp)) * (b.perk === 'ssd' ? 0.9 : 1), drag = clamp(1.06 - 0.03 * Math.log2(load / 6), 0.94, 1.06);
+  const disk = { load, model: aiVram ? aiVram * 1000 / sp.seq : 0, name: P(dk).name, kind: P(dk).kind, tb: space(b) };
+
+  const game = res['1440p'].fps / 170 * 1000 * drag, work = (mt / 40000) ** 0.62 * 1000 * drag, aiScore = (ai / 15500) ** 0.55 * 1000;
   const total = Math.round(game * 0.5 + work * 0.25 + aiScore * 0.25);
   return { total, tier: tierOf(total), game: Math.round(game), work: Math.round(work), ai: Math.round(aiScore), res, st: Math.round(st), mt: Math.round(mt), ts: Math.round(ts * link),
-    model, vram: aiVram, from, power: power(b), heat: h, ram: { gb, mts: xmp, ddr: bd.ddr }, neck: neckOf(res['1440p'], b, h, ram, link) };
+    model, vram: aiVram, from, power: power(b), heat: h, ram: { gb, mts: xmp, ddr: bd.ddr }, disk, neck: neckOf(res['1440p'], b, h, ram, link) };
 }
 function neckOf(r, b, h, ram, link) {
   const who = r.lim === 'cpu' ? 'CPU' : '그래픽', pct = Math.round(r.waste * 100);
@@ -189,7 +213,7 @@ export function newWafer(focus = null, wish = null, r = Math.random) {
   rar[order[0]] = r() < 0.2 ? 4 : 3;
   for (let i = 1; i <= 4; i++) rar[order[i]] = 2;
   for (let i = 5; i <= 16; i++) rar[order[i]] = 1;
-  const need = ['cpu', 'board', 'ram', 'gpu', 'cooler', 'psu', 'server'];   // every kind turns up at least once on a wafer
+  const need = ['cpu', 'board', 'ram', 'gpu', 'cooler', 'psu', 'server', 'ssd', 'hdd'];   // every kind turns up at least once on a wafer
   const dies = rar.map((k, i) => {
     let kind = null; const at = order.indexOf(i) - 17;
     if (at >= 0 && at < need.length) kind = need[at];
@@ -198,7 +222,7 @@ export function newWafer(focus = null, wish = null, r = Math.random) {
   });
   return { dies, open: [], focus, wish };
 }
-const WEIGHT = { cpu: 28, board: 20, ram: 12, gpu: 24, server: 10, cooler: 4, psu: 5 };
+const WEIGHT = { cpu: 28, board: 20, ram: 12, gpu: 24, server: 10, cooler: 4, psu: 5, ssd: 9, hdd: 6 };
 export function drawPart(rar, kind, wish, r = Math.random) {
   let pool = PARTS.filter((p) => p.rar === rar && p.kind !== 'carrier' && (!kind || p.kind === kind));
   if (!pool.length) pool = PARTS.filter((p) => p.rar === rar && p.kind !== 'carrier');
@@ -225,6 +249,8 @@ export const JOBS = [
   { id: 'even', make: (s) => { const n = Math.round(clamp(s * 0.6, 50, 900) / 10) * 10; return { n, text: `병목이 15%보다 작고 총점 ${n}점 이상인 PC`, pay: 1.35 }; },
     miss: (j, r) => (r.neck.pct >= 15 ? `병목이 ${r.neck.pct}%예요.` : r.total >= j.n ? '' : `총점이 ${r.total}점이에요.`) },
   { id: 'llm', make: (s) => { const n = [3, 8, 13, 34, 70, 120, 400, 700, 1000][clamp(Math.floor(s / 160), 0, 8)]; return { n, text: `${n}B 모델을 VRAM에 통째로 올릴 수 있는 PC`, pay: 1.3 }; }, miss: (j, r) => (r.model >= j.n ? '' : `지금은 ${r.model}B까지 올라가요.`) },
+  { id: 'load', make: (s) => { const n = s < 200 ? 45 : s < 450 ? 25 : s < 900 ? 12 : 8; return { n, text: `게임을 ${n}초 안에 불러오는 PC`, pay: 1.1 }; }, miss: (j, r) => (r.disk.load <= j.n ? '' : `지금은 ${Math.round(r.disk.load)}초 걸려요.`) },
+  { id: 'space', make: (s) => { const n = pick(s < 300 ? [1, 2] : s < 800 ? [2, 4, 8] : [8, 16, 24], Math.random); return { n, text: `저장 공간이 ${n}TB 이상인 PC`, pay: 1.15 }; }, miss: (j, r) => (r.disk.tb >= j.n ? '' : `지금은 ${size(r.disk.tb)}예요.`) },
   { id: 'retro', make: () => { const y = pick([2010, 2012, 2014, 2016], Math.random); return { y, text: `CPU, 보드, 그래픽이 모두 ${y}년이나 그 전에 나온 PC`, pay: 1.2 }; },
     miss: (j, r, b) => { const late = [b.cpu, b.board, ...b.gpu].map(P).find((p) => p.year > j.y); return late ? `${late.year}년에 나온 ${late.name}, 이 부품 때문에 안 돼요.` : ''; } },
 ];
@@ -234,12 +260,12 @@ export const jobMiss = (j, r, b) => JOBS.find((x) => x.id === j.kind).miss(j, r,
 /** What becomes of a build when an item goes in: { b } the new build, or { why } it cannot. A filled place is swapped,
  *  and under a new board everything that still fits stays. */
 export function put(b, it) {
-  const p = P(it), add = (x, i) => { const q = P(i); if (whyNot(x, q)) return false; if (q.kind === 'ram') x.ram.push(i); else if (q.module) x.mods.push(i); else if (q.kind === 'gpu' || q.kind === 'server') x.gpu.push(i); else x[q.kind] = i; return true; };
-  const copy = () => ({ ...b, ram: [...b.ram], gpu: [...b.gpu], mods: [...b.mods] }), a = copy(), why = whyNot(b, p); if (add(a, it)) return { b: a };
+  const p = P(it), add = (x, i) => { const q = P(i); if (whyNot(x, q)) return false; if (q.kind === 'ram') x.ram.push(i); else if (isDisk(q)) x.disk.push(i); else if (q.module) x.mods.push(i); else if (q.kind === 'gpu' || q.kind === 'server') x.gpu.push(i); else x[q.kind] = i; return true; };
+  const copy = () => ({ ...b, ram: [...b.ram], gpu: [...b.gpu], disk: [...b.disk], mods: [...b.mods] }), a = copy(), why = whyNot(b, p); if (add(a, it)) return { b: a };
   const c = copy(); let back = [];
-  if (p.kind === 'board') { back = [b.cpu, b.cooler, ...b.ram, ...b.gpu, b.carrier, ...b.mods]; Object.assign(c, { board: null, cpu: null, cooler: null, ram: [], gpu: [], carrier: null, mods: [] }); }
+  if (p.kind === 'board') { back = [b.cpu, b.cooler, ...b.ram, ...b.gpu, ...b.disk, b.carrier, ...b.mods]; Object.assign(c, { board: null, cpu: null, cooler: null, ram: [], gpu: [], disk: [], carrier: null, mods: [] }); }
   else if (p.kind === 'cpu') { c.cpu = c.cooler = null; back = [b.cooler]; } else if (p.kind === 'carrier') { c.carrier = null; c.mods = []; back = b.mods; }
-  else if (p.kind === 'ram') c.ram.pop(); else if (p.module) c.mods.pop(); else if (p.kind === 'gpu' || p.kind === 'server') c.gpu.pop(); else c[p.kind] = null;
+  else if (p.kind === 'ram') c.ram.pop(); else if (isDisk(p)) c.disk.splice(c.disk.findLastIndex((x) => P(x).form === p.form), 1); else if (p.module) c.mods.pop(); else if (p.kind === 'gpu' || p.kind === 'server') c.gpu.pop(); else c[p.kind] = null;
   const now = whyNot(c, p); if (!add(c, it)) return { why: now || why }; const lost = back.filter((x) => x && !add(c, x)); return { b: c, swap: true, lost };
 }
 
@@ -247,7 +273,9 @@ export function put(b, it) {
 export function brief(p) {
   switch (p.kind) {
     case 'cpu': return `${SOCKET_NAME(p.socket)}, ${p.cores}코어 ${p.threads}스레드, ${p.watts}W`;
-    case 'board': return `${SOCKET_NAME(p.socket)}, DDR${p.ddr} 슬롯 ${p.dimms}개, PCIe ${p.pcie}.0`;
+    case 'board': return `${SOCKET_NAME(p.socket)}, DDR${p.ddr} 슬롯 ${p.dimms}개, PCIe ${p.pcie}.0, M.2 ${p.m2 ? p.m2 + '개' : '없음'}`;
+    case 'ssd': return `${p.form === 'm2' ? `M.2 PCIe ${p.pcie}.0` : 'SATA'}, ${size(p.tb)}, ${p.seq.toLocaleString('ko-KR')}MB/s`;
+    case 'hdd': return `${size(p.tb)}, ${p.rpm.toLocaleString('ko-KR')}rpm, ${p.seq}MB/s`;
     case 'ram': return `DDR${p.ddr}, ${p.mts}MT/s, 두 장 ${p.gb}GB`;
     case 'gpu': return `${p.vram}GB, ${p.watts}W, ${p.fe ? (p.year >= 2016 ? '파운더스 에디션' : '레퍼런스') : '파운더스 없는 모델'}`;
     case 'server': return `${p.hbm ? 'HBM' : 'GDDR'} ${p.vram}GB, ${p.watts}W, ${p.module ? p.form.toUpperCase() + ' 모듈' : 'PCIe'}`;

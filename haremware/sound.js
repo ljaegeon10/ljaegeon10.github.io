@@ -1,0 +1,70 @@
+// Everything heard in the game: recorded effects, Japanese voices, and the music. Files only, nothing synthesized here.
+import VOICES from './voice/list.js';
+
+export const vol = { music: 0.5, voice: 1, sfx: 0.8, off: false };   // the page keeps these and writes into them
+let ac = null, out = null, bus = {}, awake = false;
+const cache = new Map(), AGE = 60;
+
+function open() {
+  if (ac) return ac; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  ac = new C(); out = ac.createGain(); out.connect(ac.destination); for (const k of ['music', 'voice', 'sfx']) { bus[k] = ac.createGain(); bus[k].connect(out); } level(); return ac;
+}
+/** take over the volumes as they stand now */
+export function level() {
+  if (!ac) return; const t = ac.currentTime; out.gain.setTargetAtTime(vol.off ? 0 : 1, t, 0.03);
+  bus.music.gain.setTargetAtTime(vol.music * 0.55 * (speaking ? 0.45 : 1) * (soft ? 0.6 : 1), t, speaking ? 0.08 : 0.5); bus.voice.gain.setTargetAtTime(vol.voice, t, 0.03); bus.sfx.gain.setTargetAtTime(vol.sfx * 0.7, t, 0.03);
+  if (vol.off || !vol.voice) hush(); if (awake && !vol.off && vol.music) play();
+}
+function load(url) {
+  if (cache.has(url)) { const p = cache.get(url); cache.delete(url); cache.set(url, p); return p; }
+  const p = fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.arrayBuffer(); }).then((b) => new Promise((ok, no) => ac.decodeAudioData(b, ok, no)));
+  p.catch(() => cache.delete(url)); cache.set(url, p); if (cache.size > AGE) for (const k of cache.keys()) if (k.startsWith('voice/')) { cache.delete(k); break; } return p;
+}
+const node = (buf, to, v = 1, rate = 1) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(bus[to]); s.gainNode = g; return s; };
+
+/* browsers let a page make sound only after a touch or a key */
+function wake() { if (!open()) return; if (ac.state !== 'running') ac.resume(); if (awake) return; awake = true; for (const n of ['tap', 'page', 'snap1', 'snap2', 'off', 'no', 'coin2', 'coin', 'open']) load(`sound/${n}.mp3`).catch(() => {}); if (!vol.off && vol.music) play(); if (held) { const [w, t] = held; held = null; speak(w, t); } }
+for (const e of ['pointerup', 'keydown', 'touchend']) addEventListener(e, wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (ac && awake) document.hidden ? ac.suspend() : ac.resume(); });
+
+/* ---------------------------------------------------------------- effects */
+const can = () => awake && ac && !vol.off;
+function hit(name, v = 1, wait = 0, sway = 0) { if (!can() || !vol.sfx) return; const at = ac.currentTime + wait; load(`sound/${name}.mp3`).then((b) => { const s = node(b, 'sfx', v, 1 + (Math.random() - 0.5) * sway); s.start(Math.max(ac.currentTime, at)); }).catch(() => {}); }
+// a recording that goes on: the files carry half a second beyond each end of the loop, so a decoder's padding is never heard
+function run(name, v, up) {
+  if (!can() || !vol.sfx) return () => {}; let s = null, over = false;
+  load(`sound/${name}.mp3`).then((b) => { if (over) return; s = node(b, 'sfx', 0.0001); s.loop = true; s.loopStart = 0.3; s.loopEnd = 8.3; const t = ac.currentTime; s.gainNode.gain.setTargetAtTime(v, t, up); if (up > 0.3) { s.playbackRate.value = 0.55; s.playbackRate.setTargetAtTime(1, t, up); } s.start(t, 0.3); }).catch(() => {});
+  return () => { over = true; if (!s) return; const t = ac.currentTime; s.gainNode.gain.setTargetAtTime(0.0001, t, 0.35); s.playbackRate.setTargetAtTime(0.5, t, 0.6); s.stop(t + 2.2); s = null; };
+}
+let spin = null, seek = null;
+export const sfx = {
+  tap: () => hit('tap', 0.5, 0, 0.1), page: () => hit('page', 0.5, 0, 0.1), snap: () => hit(Math.random() < 0.5 ? 'snap1' : 'snap2', 0.9, 0, 0.1), off: () => hit('off', 0.8, 0, 0.1), no: () => hit('no', 0.8), fail: () => hit('fail'), post: () => hit('post', 0.5),
+  coin: () => hit('coin2', 0.9, 0, 0.08), pay: () => hit('coin', 0.9), open: () => hit('open', 0.9, 0, 0.06), swap: () => hit('swap', 0.7), msg: () => hit('msg', 0.35, 0, 0.1), gift: () => hit('gift'), scrap: () => hit('scrap', 0.8), heart: () => hit('heart', 0.8),
+  rare: (r, wait = 0) => hit(`rare${r}`, 0.8, wait),
+  start(disk) { sfx.stop(); hit('power'); spin = run('fan', 0.75, 0.9); if (disk) seek = run('drive', 0.16, 0.2); }, quiet() { seek?.(); seek = null; }, stop() { spin?.(); seek?.(); spin = seek = null; },
+};
+
+/* ---------------------------------------------------------------- voices: one at a time, the music steps back meanwhile */
+let speaking = null, turn = 0, held = null, soft = false;
+/** the name of a line's file: FNV-1a over the Korean text it stands for */
+export const key = (t) => { let v = 2166136261; for (let i = 0; i < t.length; i++) v = Math.imul(v ^ t.charCodeAt(i), 16777619) >>> 0; return v.toString(16).padStart(8, '0'); };
+const has = (who, id) => VOICES[who]?.includes(id);
+export function hush() { turn++; held = null; if (!speaking) return; const s = speaking; speaking = null; try { s.gainNode.gain.setTargetAtTime(0.0001, ac.currentTime, 0.03); s.stop(ac.currentTime + 0.15); } catch (_) { /* it had ended */ } level(); }
+export function speak(who, text, wait = 0) {
+  const id = key(text); hush(); if (!has(who, id) || vol.off || !vol.voice) return; if (!awake) { held = [who, text]; return; }
+  const me = turn, at = ac.currentTime + wait; load(`voice/${who}/${id}.mp3`).then((b) => { if (me !== turn) return; const s = node(b, 'voice'); speaking = s; s.onended = () => { if (speaking === s) { speaking = null; level(); } }; s.start(Math.max(ac.currentTime, at)); level(); }).catch(() => {});
+}
+/** a sound without a line: wow (a great find), oh (startled), aw (let down), heh (laughing) */
+export const gasp = (who, kind, wait = 0) => speak(who, '!' + (kind === 'wow' ? 'wow' + (1 + Math.floor(Math.random() * 2)) : kind), wait);
+/** fetch what is about to be said */
+export const ready = (who, text) => { const id = key(text); if (awake && !vol.off && vol.voice && has(who, id)) load(`voice/${who}/${id}.mp3`).catch(() => {}); };
+
+/* ---------------------------------------------------------------- music */
+let tune = null;
+const FROM = 1.3, LOOP = [32.75, 51.42848];   // the tune opens once, then goes round from here for this long (seconds)
+function play() {
+  if (tune || !awake) return; const me = tune = {};
+  load('sound/main.mp3').then((b) => { if (tune !== me) return; const s = node(b, 'music', 0.0001); s.loop = true; s.loopStart = LOOP[0]; s.loopEnd = LOOP[0] + LOOP[1]; s.gainNode.gain.setTargetAtTime(1, ac.currentTime, 0.8); s.start(0, FROM); }).catch(() => { if (tune === me) tune = null; });
+}
+/** the music steps back while a story is told */
+export function hold(on) { soft = on; level(); }
