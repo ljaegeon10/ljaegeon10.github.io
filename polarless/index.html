@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0712">
+<title>폴라리스</title>
+<meta name="description" content="해가 열두 해째 지지 않는다. 멈춘 행성에서 자기가 박은 못을 뽑으러 가는 못장이의 횡스크롤 액션 플랫포머.">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@800&family=IBM+Plex+Sans+KR:wght@400;500&display=swap">
+<style>html, body { margin: 0; height: 100%; background: #0b0712; overflow: hidden; overscroll-behavior: none; } #g { position: fixed; inset: 0; } noscript, .no { position: fixed; inset: 0; display: grid; place-items: center; color: #fff3e2; font: 18px/1.6 system-ui, sans-serif; padding: 24px; text-align: center; }</style>
+</head>
+<body>
+<main id="g"></main>
+<noscript>자바스크립트를 켜야 할 수 있는 게임입니다.</noscript>
+<script type="module">
+import { Polaris } from './game.js';
+const g = document.getElementById('g');
+Polaris.mount(g, { img: 'img/', page: true, home: '../', homeText: '게임 라이브러리' }).catch((e) => { console.error(e); g.innerHTML = '<p class="no">이 브라우저에서는 그림을 그릴 수 없습니다(WebGL2 필요). 다른 브라우저로 열어 주세요.</p>'; });
+</script>
+</body>
+</html>

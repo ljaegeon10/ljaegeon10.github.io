@@ -1,6 +1,6 @@
 # 게임 라이브러리
 
-https://ljaegeon10.github.io/ : STEMRUSH, The Well Below, Postmark, Ripplecast, Afterbell, Fusefall, Pingstorm, Haremware을 한곳에서 고르고 실행하는 페이지입니다.
+https://ljaegeon10.github.io/ : STEMRUSH, The Well Below, Postmark, Ripplecast, Afterbell, Fusefall, Pingstorm, Haremware, 폴라리스를 한곳에서 고르고 실행하는 페이지입니다.
 
 ## Postmark (`diorama/`)
 
@@ -26,3 +26,9 @@ https://ljaegeon10.github.io/haremware/ : 웨이퍼에서 PC 부품을 뽑아 �
 동료는 `alive.js`가 움직입니다. 그림 한 장(`art/<동료>.webp`)을 숨, 머리카락, 고개에 맞춰 조금씩 휘고, 얼굴 모음(`-face.webp`)에서 표정과 감은 눈, 벌린 입을 골라 얹습니다. 어디가 움직이는지는 `-map.png`에, 얼굴과 목의 자리는 `rig.js`에 있습니다. `-memory`가 붙은 것은 기념 장면이고, 눈과 비, 불빛, 카메라 움직임이 더해집니다. `-cut1`과 `-cut2`는 같은 날의 다른 장면이고, 마지막 인연 스토리의 어느 대사에서 나오는지는 `cuts.js`에 있습니다. 대사 맨 앞의 기호가 표정입니다: `+` 기쁨, `-` 속상함, `!` 놀람, `~` 부끄러움, `%` 삐짐, `=` 다정함, `^` 의기양양, 없으면 평소 얼굴, `*`는 지문.
 
 소리는 모두 파일이고, 출처는 [`haremware/sound/README.md`](haremware/sound/README.md)에 있습니다. 곡 목록은 `sound/songs.js`에 있고, `date-<동료>`는 인연 스토리와 기념 장면에서만 나옵니다. `voice/<동료>/<번호>.mp3`의 번호는 한국어 대사를 FNV-1a로 셈한 값입니다. `cast.js`나 `bonds.js`의 대사를 고치면 그 줄은 새로 녹음할 때까지 소리 없이 글자만 나옵니다.
+
+## 폴라리스 (`polarless/`)
+
+https://ljaegeon10.github.io/polarless/ : 자전이 멈춘 행성을 가로지르는 횡스크롤 액션 플랫포머입니다. 여섯 장, 67단계가 있습니다.
+`stages.js`에 단계 지도와 대사가(짧은 글로 적고 `build()`가 풀어 줍니다), `objs.js`에 톱니, 문, 종 같은 장치가, `game.js`에 조작, 적, 화면, 저장이, `sound.js`에 소리 재생이 있습니다. `art/`는 배경과 인물을 코드로 그리는 부분입니다.
+그림은 [pixelcore](https://github.com/xikhar/pixelcore)(MIT, `engine/`)로 그립니다. 음악과 효과음은 모두 CC0이고, 출처는 [`polarless/snd/CREDITS.txt`](polarless/snd/CREDITS.txt)에 있습니다. 진행은 브라우저(`localStorage`의 `polarless1`)에 저장됩니다.

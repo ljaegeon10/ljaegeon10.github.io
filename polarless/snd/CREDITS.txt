@@ -1,0 +1,22 @@
+폴라리스 소리 출처
+모두 OpenGameArt.org에서 받았고, 라이선스는 각 페이지에 CC0(퍼블릭 도메인)로 적혀 있다. 이름은 페이지에 올린 사람이다.
+게임에 맞게 길이와 음량을 고치고 AAC로 바꾸었다.
+
+배경음
+m_title  Solo Piano 4 / Tozan / https://opengameart.org/content/solo-piano-4
+m_day    Un désert / Loyalty Freak Music / https://opengameart.org/content/un-d%C3%A9sert
+m_glass  Desert Settlement / vitalezzz / https://opengameart.org/content/desert-settlement
+m_dusk   synthwave (synth_5) / G_P / https://opengameart.org/content/synthwave-1
+m_gear   Empacotatron / Fupi / https://opengameart.org/content/empacotatron
+m_night  Beyond the Frozen Veil / Synth-thetic / https://opengameart.org/content/beyond-the-frozen-veil
+m_nail   JRPG Pack 5 Action (Army Approaching) / SubspaceAudio, Juhani Junkala / https://opengameart.org/content/jrpg-pack-5-action
+m_boss   Hard Boss Battle 1 / MintoDog / https://opengameart.org/content/hard-boss-battle-1
+m_chase  Chase! / Wolfgang_ / https://opengameart.org/content/chase
+m_noon   At the end of hope / Emma_MA / https://opengameart.org/content/at-the-end-of-hope
+m_bike   Regret - Short Emotional Piano / Wolfgang_ / https://opengameart.org/content/regret-short-emotional-piano
+m_last, m_dawn  Emotional Piano / Centurion_of_war / https://opengameart.org/content/emotional-piano-0
+
+효과음 (s_*)
+Sci-Fi Sounds, 50 RPG sound effects / Kenney / https://opengameart.org/content/sci-fi-sounds , https://opengameart.org/content/50-rpg-sound-effects
+20 Sword Sound Effects / StarNinjas / https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+Swishes Sound Pack, RPG Sound Pack / artisticdude / https://opengameart.org/content/swishes-sound-pack , https://opengameart.org/content/rpg-sound-pack
