@@ -100,6 +100,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .art-diorama { background: #7fbb9d url(art/diorama.jpg) 62% 40% / cover no-repeat; }
 .art-fishing { background: #3a98ad url(art/fishing.jpg) 50% 45% / cover no-repeat; }
 .art-afterschool { background: #2a2f33 url(art/afterschool.jpg) 50% 50% / cover no-repeat; }
+.art-haremware { background: #2c6c80 url(art/haremware.jpg) 50% 20% / cover no-repeat; }
 
 /* ---------- Fusefall and Pingstorm: drawn here, the way the games draw themselves */
 .art-fusefall { background: radial-gradient(90% 130% at 72% 112%, #5a2a4c 0%, #1f1646 46%, #0d0e13 88%); }
@@ -182,6 +183,15 @@ const GAMES = [
       '곡 분석은 STEMRUSH 서버가 맡습니다. 서버에 연결되어 있어야 새 곡을 만들 수 있습니다.'],
     keys: [['노트 치기 (4키)', 'D F J K'], ['일시 정지', 'Esc'], ['다시 시작', '일시 정지 후 선택'], ['휴대폰', '화면 터치']],
     tags: ['PC', '휴대폰', '태블릿', '키보드', '터치'],
+  },
+  {
+    id: 'haremware', title: 'Haremware', color: '216, 171, 74', icon: 'art/haremware-icon.svg',
+    url: 'https://ljaegeon10.github.io/haremware/', kicker: 'PC 조립과 인연 스토리',
+    tagline: '웨이퍼에서 부품을 뽑아 PC를 직접 조립하고, 벤치를 돌려 티어를 올립니다.',
+    about: ['1세대 Core와 Ryzen부터 RTX 50, H100까지 부품 317개가 나옵니다. 부품마다 수율이 다르고, 소켓, 전력, 발열, 병목을 모두 계산합니다. 같은 서버 GPU 모듈을 네 개 모으면 GPU 보드가 열립니다.',
+      '부품마다 맡은 동료가 있습니다. 친해지면 메시지가 오고, 인연 스토리와 전용 웨이퍼가 열립니다. 결제는 없고, 기록은 이 기기에 저장됩니다.'],
+    keys: [['부품 끼우기', '누르거나 끌어 놓기'], ['작업대 돌려 보기', '끌기'], ['확대', '휠, 두 손가락'], ['다이에 표시', '오른쪽 클릭']],
+    tags: ['PC', '휴대폰', '태블릿', '마우스', '터치'],
   },
   {
     id: 'well', title: 'The Well Below', color: '168, 92, 255', icon: 'art/eye.png',
@@ -328,6 +338,7 @@ function artFor(g) {
       ${balls.map(([x, y], i) => `<g class="ball" style="animation-delay:${-i * .1}s"><circle cx="${x}" cy="${y}" r="26" fill="url(#ps-halo)"/><circle cx="${x}" cy="${y}" r="9" fill="#fff"/></g>`).join('')}</svg></div>`;
   }
   if (g.id === 'diorama') return '<div class="art art-diorama" role="img" aria-label="바다 위 복셀 섬"></div>';
+  if (g.id === 'haremware') return '<div class="art art-haremware" role="img" aria-label="조립한 PC와 서버 GPU 네 개 뒤에 모인 동료들"></div>';
   if (g.id === 'afterschool') return '<div class="art art-afterschool" role="img" aria-label="해 질 녘 복셀 섬의 종탑 앞에 선 다섯 클래스"></div>';
   if (g.id === 'fishing') return '<div class="art art-fishing" role="img" aria-label="작은 섬의 부두에서 낚시하는 사람"></div>';
   return '<div class="art art-well"><div class="bricks"></div><div class="shaft"></div><div class="eye"></div><div class="hero-sprite"></div></div>';
