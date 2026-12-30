@@ -1,13 +1,13 @@
 // Everything heard in the game: recorded effects, Japanese voices, and the music. Files only, nothing synthesized here.
-import VOICES from './voice/list.js';
+import VOICES, { CUTS } from './voice/list.js';
 
 export const vol = { music: 0.5, voice: 1, sfx: 0.8, off: false };   // the page keeps these and writes into them
-let ac = null, out = null, bus = {}, awake = false;
+let ac = null, out = null, bus = {}, awake = false, ear = null, heard = null, usual = 0, asked = 0;
 const cache = new Map(), AGE = 60;
 
 function open() {
   if (ac) return ac; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
-  ac = new C(); out = ac.createGain(); out.connect(ac.destination); for (const k of ['music', 'voice', 'sfx']) { bus[k] = ac.createGain(); bus[k].connect(out); } level(); return ac;
+  ac = new C(); out = ac.createGain(); out.connect(ac.destination); for (const k of ['music', 'voice', 'sfx']) { bus[k] = ac.createGain(); bus[k].connect(out); } ear = ac.createAnalyser(); ear.fftSize = 1024; heard = new Float32Array(1024); bus.voice.connect(ear); level(); return ac;
 }
 /** take over the volumes as they stand now */
 export function level() {
@@ -45,14 +45,23 @@ export const sfx = {
 };
 
 /* ---------------------------------------------------------------- voices: one at a time, the music steps back meanwhile */
-let speaking = null, turn = 0, held = null, soft = false;
+let speaking = null, turn = 0, held = null, soft = false, act = null;   // act: whose mouth moves, and since when
 /** the name of a line's file: FNV-1a over the Korean text it stands for */
 export const key = (t) => { let v = 2166136261; for (let i = 0; i < t.length; i++) v = Math.imul(v ^ t.charCodeAt(i), 16777619) >>> 0; return v.toString(16).padStart(8, '0'); };
 const has = (who, id) => VOICES[who]?.includes(id);
-export function hush() { turn++; held = null; if (!speaking) return; const s = speaking; speaking = null; try { s.gainNode.gain.setTargetAtTime(0.0001, ac.currentTime, 0.03); s.stop(ac.currentTime + 0.15); } catch (_) { /* it had ended */ } level(); }
+export function hush() { turn++; held = null; act = null; if (!speaking) return; const s = speaking; speaking = null; try { s.gainNode.gain.setTargetAtTime(0.0001, ac.currentTime, 0.03); s.stop(ac.currentTime + 0.15); } catch (_) { /* it had ended */ } level(); }
 export function speak(who, text, wait = 0) {
-  const id = key(text); hush(); if (!has(who, id) || vol.off || !vol.voice) return; if (!awake) { held = [who, text]; return; }
-  const me = turn, at = ac.currentTime + wait; load(`voice/${who}/${id}.mp3`).then((b) => { if (me !== turn) return; const s = node(b, 'voice'); speaking = s; s.onended = () => { if (speaking === s) { speaking = null; level(); } }; s.start(Math.max(ac.currentTime, at)); level(); }).catch(() => {});
+  const id = key(text); hush(); if (!has(who, id) || vol.off || !vol.voice || !awake) { if (text[0] !== '!') act = { who, from: performance.now() + wait * 1000, ms: Math.min(5000, 300 + text.length * 62), text }; if (!awake && has(who, id) && !vol.off && vol.voice) held = [who, text]; return; }
+  const me = turn, at = ac.currentTime + wait; load(`voice/${who}/${id}.mp3`).then((b) => { if (me !== turn) return; const s = node(b, 'voice'); speaking = s; s.onended = () => { if (speaking === s) { speaking = null; act = null; level(); } }; const go = Math.max(ac.currentTime, at); s.start(go); act = { who, at: go, cuts: CUTS[id] }; level(); }).catch(() => {});
+}
+/** how far open a companion's mouth is just now: { v, part }, or null when she is silent. part: which of the twins, -1 for both */
+export function mouth(who) {
+  if (!act || act.who !== who) return null;
+  if (act.ms) { const t = performance.now() - act.from; if (t < 0) return null; if (t > act.ms) { act = null; return null; } const two = act.text.split(/(?=(?:Rami|Romi): )/), i = Math.min(two.length - 1, Math.floor(t / act.ms * two.length)); return { v: Math.max(0, Math.sin(t * 0.021) * 0.4 + Math.sin(t * 0.0137) * 0.25 + 0.2), part: two[i].startsWith('Romi') ? 1 : two[i].startsWith('Rami') ? 0 : -1 }; }
+  if (!ear || !speaking) return null; ear.getFloatTimeDomainData(heard); let e = 0; for (const x of heard) e += x * x; e = Math.sqrt(e / heard.length) / Math.max(0.05, vol.voice); const s = (ac.currentTime - act.at);
+  // open on what stands out from the last moments, so that the mouth moves with the syllables
+  if (ac.currentTime !== asked) { usual += (e - usual) * (1 - Math.exp(-Math.min(0.5, ac.currentTime - asked) / 0.2)); asked = ac.currentTime; } let part = -1; if (act.cuts) for (const [w, t] of act.cuts) if (s >= t) part = w;
+  return { v: e < 0.012 ? 0 : Math.max(0, Math.min(1, 0.34 + (e / Math.max(0.02, usual) - 1) * 1.1)), part };
 }
 /** a sound without a line: wow (a great find), oh (startled), aw (let down), heh (laughing) */
 export const gasp = (who, kind, wait = 0) => speak(who, '!' + (kind === 'wow' ? 'wow' + (1 + Math.floor(Math.random() * 2)) : kind), wait);
