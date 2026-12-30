@@ -4,8 +4,9 @@ import * as R from './rules.js';
 import { CAST, ownerOf, GIFTS, LEVELS, levelOf, LEVEL_GIFT } from './cast.js';
 import { Bench, Stand, picture } from './scene.js';
 import { AT, BONDS } from './bonds.js';
-import { sfx, vol, level, hold, speak, gasp, hush, ready } from './sound.js';
+import { sfx, vol, level, hold, speak, gasp, hush, ready, LIST, playing, onSong, skip } from './sound.js';
 import { warm } from './alive.js';
+import CUTS from './cuts.js';
 import * as keep from './save.js';
 
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
@@ -13,7 +14,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const P = R.P;
 
 /* ================================================================ what is kept (save.js says where) */
-const fresh = () => ({ v: 1, pay2: 1, credit: 1500, si: 40, uid: 1, items: [], seen: {}, build: R.emptyBuild(), wafers: {}, host: 'all', wish: null, love: {}, met: [], partner: 'matera', talked: {}, energy: 3, jobs: [], done: 0, best: 0, tier: 'F', paid: 0, farm: null, opened: 0, mute: false, intro: 0, bond: {}, said: {}, lounge: { at: 0, who: [], pat: {} }, wall: null, vol: { music: 0.5, voice: 1, sfx: 0.8 } });
+const fresh = () => ({ v: 1, pay2: 1, credit: 1500, si: 40, uid: 1, items: [], seen: {}, build: R.emptyBuild(), wafers: {}, host: 'all', wish: null, love: {}, met: [], partner: 'matera', talked: {}, energy: 3, jobs: [], done: 0, best: 0, tier: 'F', paid: 0, farm: null, opened: 0, mute: false, intro: 0, bond: {}, said: {}, lounge: { at: 0, who: [], pat: {} }, wall: null, vol: { all: 1, music: 0.5, voice: 1, sfx: 0.8, song: 'mix' } });
 let S = fresh();
 try { const o = await keep.open(); if (o) { S = { ...fresh(), ...o }; S.build = { ...R.emptyBuild(), ...o.build }; S.vol = { ...fresh().vol, ...o.vol };
   // jobs and farms from before the raise get it too
@@ -218,7 +219,9 @@ function drawCast() {
 }
 function talk() {
   if (!S.energy) return; const c = CAST[who], i = (S.talked[who] || 0) % c.talk.length, [q, a, ok, yes, no] = c.talk[i], again = (S.talked[who] || 0) >= c.talk.length; S.energy--; S.talked[who] = (S.talked[who] || 0) + 1; save();
-  $('.acts').outerHTML = `<div class="ask"><p>${esc(q)}</p>${a.map((t, k) => [Math.random(), `<button class="alt" data-ans="${k}">${esc(t)}</button>`]).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join('')}</div>`; $('#line').hidden = true; speak(who, q); ready(who, bare(yes)); ready(who, bare(no));
+  const box = `<div class="ask"><p>${esc(q)}</p>${a.map((t, k) => [Math.random(), `<button class="alt" data-ans="${k}">${esc(t)}</button>`]).sort((x, y) => x[0] - y[0]).map((x) => x[1]).join('')}</div>`; $('#line').hidden = true;
+  // on a phone the question comes right under her picture, so that she can be seen while she asks
+  if (innerWidth < 900) { $('.acts').remove(); $('.pose').insertAdjacentHTML('afterend', box); $('.pose').scrollIntoView({ block: 'start' }); } else $('.acts').outerHTML = box; speak(who, q); ready(who, bare(yes)); ready(who, bare(no));
   $$('[data-ans]').forEach((b) => { b.onclick = () => { const good = +b.dataset.ans === ok; $$('[data-ans]').forEach((x) => { x.disabled = true; x.classList.toggle('right', +x.dataset.ans === ok); }); (good ? sfx.coin : sfx.no)(); const t = good ? yes : no; $('.ask').insertAdjacentHTML('beforeend', `<blockquote class="line">${split(bare(t))}</blockquote>`); speak(who, bare(t), 0.25); feel(cue(t) || (good ? 'joy' : 'sad')); addLove(who, good ? (again ? 6 : 12) : 4); setTimeout(() => { if (page === 'cast' && $('.ask')) $('.ask').insertAdjacentHTML('beforeend', '<button class="big" data-back>계속</button>'); }, 500); }; });
 }
 function poke() { const c = CAST[who], l = $('#line'), k = Math.random(); if (k < 0.3 || l.hidden || $('.ask')) { feel(k < 0.2 ? 'oh' : 'joy'); gasp(who, k < 0.2 ? 'oh' : 'heh'); return; } const t = one([...c.idle, ...((S.bond[who] || 0) >= 3 ? BONDS[who].love : [])].filter((x) => bare(x) !== l.dataset.now)); l.dataset.now = bare(t); l.innerHTML = split(bare(t)); feel(cue(t), 6000); speak(who, bare(t)); }
@@ -259,12 +262,14 @@ function answer(x) { const k = talkTo, n = nextTale(k); if (n < 0) return; const
 /* a story: one line at a time over the whole screen. The third one plays inside her keepsake picture, with a camera that comes closer as she speaks */
 function tale(k, n, again = false) {
   const T = BONDS[k].tales[n], c = CAST[k], last = n === 2, el = $('#tale'), lines = [...T.tale]; let i = -1, lock = false; clearTimeout(typeT);
-  el.style.setProperty('--c', c.color); el.className = last ? 'last' : ''; el.innerHTML = `${last ? live(k, '', 'class="back" scene') : `<div class="back" style="background-image:url(art/${n ? 'lounge' : 'workshop'}.webp)"></div>${live(k, '', 'class="her"')}`}<button class="skip" data-taleskip>건너뛰기</button><div class="words" data-talenext role="button" tabindex="0"><b></b><p></p><div class="opts"></div></div>`; el.hidden = false; const name = $('.words b', el), text = $('.words p', el), opts = $('.opts', el), her = $('live-pic', el);
-  hold(true); const finish = () => { hush(); hold(false); el.hidden = true; el.innerHTML = ''; el.next = null; if (again) return; S.bond[k] = Math.max(S.bond[k] || 0, n + 1); S.si += last ? 120 : 40; save(); coin(); addLove(k, 20); sfx.rare(last ? 4 : 2); if (last) { pop(`<div class="wow r4"><p>${c.name}와 연인이 되었어요</p>${live(k, 'soft', 'class="cg" scene')}<p>기념 장면을 동료 화면에서 언제든 다시 볼 수 있어요. 실리콘 120개를 받았어요.</p><button class="big" data-close>좋아요</button></div>`); } else toast(`인연 스토리 '${T.t}'를 봤어요. 실리콘 +40`); if (page === 'lounge') drawLounge(); else if (page === 'cast') drawCast(); };
+  el.style.setProperty('--c', c.color); el.className = last ? 'last' : ''; el.innerHTML = `${last ? live(k, '', 'class="back" scene') : `<div class="back" style="background-image:url(art/${n ? 'lounge' : 'workshop'}.webp)"></div>${live(k, '', 'class="her"')}`}<div class="skip"><button data-sounds>설정</button><button data-taleskip>건너뛰기</button></div><div class="words" data-talenext role="button" tabindex="0"><b></b><p></p><div class="opts"></div></div>`; el.hidden = false; const name = $('.words b', el), text = $('.words p', el), opts = $('.opts', el); let her = $('live-pic', el), cut = 0; if (last) warm(k, true);
+  // some lines have a picture of their own: it comes up over the one before
+  const turn = (t) => { const c = last ? CUTS[k].at.find(([s]) => t.startsWith(s)) : null; if (!c || c[1] === cut) return; cut = c[1]; const old = her; her = document.createElement('live-pic'); her.className = 'back wait'; for (const [a, v] of [['who', k], ['scene', ''], ['aria-label', c.name]]) her.setAttribute(a, v); if (cut) her.setAttribute('cut', cut); const now = her; now.addEventListener('ready', () => { now.classList.remove('wait'); setTimeout(() => old.remove(), 1500); }, { once: true }); old.after(now); };
+  hold(k); const finish = () => { hush(); if (!last || again) hold(null); el.hidden = true; el.innerHTML = ''; el.next = null; if (again) return; S.bond[k] = Math.max(S.bond[k] || 0, n + 1); S.si += last ? 120 : 40; save(); coin(); addLove(k, 20); sfx.rare(last ? 4 : 2); if (last) { pop(`<div class="wow r4"><p>${c.name}와 연인이 되었어요</p>${live(k, 'soft', 'class="cg" scene')}<p>기념 장면을 동료 화면에서 언제든 다시 볼 수 있어요. 실리콘 120개를 받았어요.</p><button class="big" data-close>좋아요</button></div>`); } else toast(`인연 스토리 '${T.t}'를 봤어요. 실리콘 +40`); if (page === 'lounge') drawLounge(); else if (page === 'cast') drawCast(); };
   el.next = () => {
     if (lock) return; if (++i >= lines.length) { finish(); return; } const x = lines[i];
     if (typeof x !== 'string') { lock = true; her.look('close'); for (const q of ['ra', 'rb']) ready(k, bare(x[q])); opts.innerHTML = ['a', 'b'].map((q) => `<button class="alt" data-opt="${q}">${esc(x[q])}</button>`).join(''); $$('button', opts).forEach((b) => { b.onclick = (e) => { e.stopPropagation(); lines.splice(i + 1, 0, x['r' + b.dataset.opt]); opts.innerHTML = ''; lock = false; sfx.tap(); $('.words', el).focus(); el.next(); }; }); return; }
-    const m = x[0] === '*', t = bare(x); name.textContent = m ? '' : c.name; text.className = m ? 'told' : ''; text.innerHTML = split(t).replace(/^<br>/, ''); if (m) hush(); else { speak(k, t); her.mood = cue(x); } her.look(m ? 'wide' : cue(x) && i > lines.length / 2 ? 'close' : 'near', !i); const y = lines.slice(i + 1).find((z) => typeof z !== 'string' || z[0] !== '*'); if (typeof y === 'string') ready(k, bare(y));
+    const m = x[0] === '*', t = bare(x), was = her; turn(t); name.textContent = m ? '' : c.name; text.className = m ? 'told' : ''; text.innerHTML = split(t).replace(/^<br>/, ''); if (m) hush(); else { speak(k, t); her.mood = cue(x); } her.look(m ? 'wide' : cue(x) && i > lines.length / 2 ? 'close' : 'near', !i || her !== was); const y = lines.slice(i + 1).find((z) => typeof z !== 'string' || z[0] !== '*'); if (typeof y === 'string') ready(k, bare(y));
   }; el.done = finish; el.next(); $('.words', el).focus();
 }
 
@@ -285,8 +290,8 @@ function sheet(id) {
 
 /* ================================================================ the window on top */
 let popRise = null;
-function pop(html, cls = '') { const el = $('#pop'); stand?.hide(); stand = null; if (el.hidden) popRise = document.activeElement; el.className = cls; $('#pop .box').innerHTML = html; el.hidden = false; paint(el); $('#pop .box').scrollTop = 0; ($('#pop [data-close], #pop button') || $('#pop .box')).focus({ preventScroll: true }); }
-function closePop() { const el = $('#pop'); if (el.hidden) return; el.hidden = true; if (stand) { stand.hide(); stand.r.dispose(); stand = null; } $('#pop .box').innerHTML = ''; popRise?.isConnected && popRise.focus?.({ preventScroll: true }); nextPop(); }
+function pop(html, cls = '') { const el = $('#pop'); stand?.end(); stand = null; if (el.hidden) popRise = document.activeElement; el.className = cls; $('#pop .box').innerHTML = html; el.hidden = false; paint(el); $('#pop .box').scrollTop = 0; ($('#pop [data-close], #pop button') || $('#pop .box')).focus({ preventScroll: true }); }
+function closePop() { const el = $('#pop'); if (el.hidden) return; el.hidden = true; stand?.end(); stand = null; if ($('#tale').hidden) hold(null); $('#pop .box').innerHTML = ''; popRise?.isConnected && popRise.focus?.({ preventScroll: true }); nextPop(); }
 
 /* ================================================================ clicks */
 document.addEventListener('click', (e) => {
@@ -298,17 +303,28 @@ document.addEventListener('click', (e) => {
   else if (d.swap) { emptyJob(+d.swap); sfx.tap(); drawJobs(); }
   else if (d.who) { who = d.who; sfx.tap(); drawCast(); speak(who, $('#line').dataset.now); } else if ('poke' in d) poke(); else if ('talk' in d) talk(); else if ('back' in d) drawCast(); else if ('gift' in d) gift(); else if (d.give) giveGift(d.give); else if ('partner' in d) { S.partner = who; save(); drawCast(); toast(`조립 파트너를 ${CAST[who].name}로 바꿨어요. ${CAST[who].perk}.`); }
   else if (d.pat) pat(d.pat); else if (d.chat) { talkTo = d.chat; sfx.tap(); drawPhone(); } else if ('chats' in d) { talkTo = null; sfx.tap(); drawPhone(); } else if (d.say) { sfx.tap(); answer(d.say); } else if ('meet' in d) tale(talkTo, nextTale(talkTo)); else if (d.tale) tale(who, +d.tale, true); else if ('taleskip' in d) $('#tale').done?.();
-  else if ('keep' in d) { const w = S.wall === who; pop(`<div class="wow">${live(who, 'soft', 'class="cg" scene')}<div class="row"><button class="big" data-close>닫기</button><button class="alt" data-wall="${w ? '' : who}">${w ? '작업실 배경으로 되돌리기' : '조립 화면 배경으로 쓰기'}</button></div></div>`); } else if ('wall' in d) { S.wall = d.wall || null; save(); wall(); closePop(); toast(S.wall ? '조립 화면 배경을 바꿨어요.' : '작업실 배경으로 되돌렸어요.'); }
+  else if ('keep' in d) { hold(who); warm(who, true); keepsake(0); } else if (d.flip) { sfx.page(); keepsake(+d.flip); } else if ('wall' in d) { S.wall = d.wall || null; save(); wall(); closePop(); toast(S.wall ? '조립 화면 배경을 바꿨어요.' : '작업실 배경으로 되돌렸어요.'); }
   else if (d.kind) { kind = d.kind; sfx.tap(); drawBook(); } else if (d.part) sheet(d.part);
   else if (d.scrap) { const i = S.items.findIndex((x) => x.u === +d.scrap), p = P(S.items[i]); S.items.splice(i, 1); S.si += R.SCRAP[p.rar]; sfx.scrap(); save(); coin(); sheet(p.id); if (page === 'book') drawBook(); }
   else if (d.craft) { const p = byId[d.craft]; if (S.si < R.CRAFT[p.rar]) return; S.si -= R.CRAFT[p.rar]; const { it, news } = give(p.id, R.rollQ(62)); save(); coin(); sfx.snap(); sfx.rare(p.rar, 0.25); react(it); reveal(it); for (const [k, x] of news) meet(k, x); if (page === 'book') drawBook(); }
-  else if (t.id === 'go') power(); else if (t.id === 'view') bench?.home(S.build); else if (t.id === 'mute') sounds(); else if (t.id === 'acct') account(); else if (t.id === 'signin') { store(); closePop(); keep.signIn(); } else if (t.id === 'signout') { t.disabled = true; store(); keep.signOut(); } else if ('hush' in d) { S.mute = !S.mute; save(); volume(); sounds(); } else if (t.id === 'swapw') swapWafer(); else if (t.id === 'scrapn') scrapLow(); else if (t.id === 'yes') { const f = yes; yes = null; closePop(); f?.(); }
+  else if (t.id === 'go') power(); else if (t.id === 'view') bench?.home(S.build); else if (t.id === 'mute' || 'sounds' in d) sounds(); else if (t.id === 'acct') account(); else if (t.id === 'signin') { store(); closePop(); keep.signIn(); } else if (t.id === 'signout') { t.disabled = true; store(); keep.signOut(); } else if ('hush' in d) { S.mute = !S.mute; save(); volume(); sounds(); } else if ('loud' in d) { const { song } = S.vol; S.vol = { ...fresh().vol, song }; S.mute = false; save(); volume(); sounds(); sfx.snap(); } else if ('skip' in d) skip(); else if (t.id === 'swapw') swapWafer(); else if (t.id === 'scrapn') scrapLow(); else if (t.id === 'yes') { const f = yes; yes = null; closePop(); f?.(); }
 });
 let yes = null; const ask = (text, label, f) => { yes = f; pop(`<div class="fail"><h2>${text}</h2><div class="row"><button class="big" id="yes">${label}</button><button class="alt" data-close>그만두기</button></div></div>`, 'mini'); };
-const wall = () => { document.body.style.setProperty('--wall', `url(art/${S.wall ? S.wall + '-memory' : 'workshop'}.webp)`); };
+/** her pictures of that day, one after the other. n: 0 is the keepsake itself, then the others */
+function keepsake(n) {
+  const all = CUTS[who].pics.length + 1, id = n ? `${who}-cut${n}` : who, on = S.wall === id;
+  pop(`<div class="wow">${live(who, 'soft', `class="cg" scene ${n ? `cut="${n}"` : ''}`)}<div class="row"><button class="big" data-flip="${(n + 1) % all}">다음 장면 ${n + 1}/${all}</button><button class="alt" data-wall="${on ? '' : id}">${on ? '작업실 배경으로 되돌리기' : '조립 화면 배경으로 쓰기'}</button><button class="alt" data-close>닫기</button></div></div>`);
+}
+const wall = () => { document.body.style.setProperty('--wall', `url(art/${!S.wall ? 'workshop' : S.wall.includes('-') ? S.wall : S.wall + '-memory'}.webp)`); };
 $('#tale').addEventListener('click', (e) => { if (!e.target.closest('button')) { sfx.tap(); $('#tale').next?.(); } }); $('#tale').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) { e.preventDefault(); $('#tale').next?.(); } });
-const SOUNDS = { music: '배경음악', voice: '목소리', sfx: '효과음' };
-function sounds() { pop(`<div class="vols"><h2>소리</h2>${Object.entries(SOUNDS).map(([k, n]) => `<label>${n}<input type="range" min="0" max="100" value="${Math.round(S.vol[k] * 100)}" data-vol="${k}" ${S.mute ? 'disabled' : ''}></label>`).join('')}<div class="row"><button class="big" data-close>닫기</button><button class="alt" data-hush>${S.mute ? '소리 켜기' : '모두 끄기'}</button></div></div>`, 'mini'); }
+const SOUNDS = { all: '전체', music: '배경음악', voice: '목소리', sfx: '효과음' };
+function sounds() {
+  pop(`<div class="vols"><h2>설정</h2><h3>소리 크기</h3>${Object.entries(SOUNDS).map(([k, n]) => { const v = Math.round(S.vol[k] * 100); return `<label>${n}<input type="range" min="0" max="100" value="${v}" data-vol="${k}" ${S.mute ? 'disabled' : ''}><output>${v}</output></label>`; }).join('')}<div class="row"><button class="alt" data-hush>${S.mute ? '소리 켜기' : '모두 끄기'}</button><button class="alt" data-loud>처음 크기로</button></div>
+    <h3>배경음악 고르기</h3><div class="songs">${[['mix', '번갈아 듣기'], ...LIST].map(([k, n]) => `<label><input type="radio" name="song" value="${k}" ${(LIST.some((x) => x[0] === S.vol.song) ? S.vol.song : 'mix') === k ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div><p class="now"></p><div class="row"><button class="big" data-close>닫기</button></div></div>`, 'mini'); nowOn();
+}
+/** says which song is on, in the settings while they are open */
+function nowOn() { const el = $('.vols .now'); if (!el) return; const on = !S.mute && S.vol.all && S.vol.music && playing(), her = on && on.startsWith('date-') && CAST[on.slice(5)].name, n = on && LIST.find((x) => x[0] === on)?.[1]; el.innerHTML = `<span>${her ? `지금 나오는 곡: ${her}의 데이트 곡` : n ? `지금 나오는 곡: ${n}` : '지금은 음악이 꺼져 있어요.'}</span>${n && $('.songs input:checked')?.value === 'mix' ? '<button class="alt" data-skip>다음 곡</button>' : ''}`; }
+onSong(nowOn);
 const KEPT = { account: '이 계정에 저장되고 있어요. 다른 기기에서도 로그인하면 이어서 할 수 있어요.', waiting: '지금은 서버에 연결되지 않아요. 그동안은 이 브라우저에 저장하고, 다시 연결되면 계정으로 보내요.', full: '저장할 내용이 너무 커서 계정에 넣지 못했어요. 겹치는 부품을 분해해 주세요. 그동안은 이 브라우저에 저장돼요.' };
 function account() { const k = keep.status(); pop(k.name ? `<div class="fail"><h2>${esc(k.name)}</h2><p>${KEPT[k.where] || KEPT.waiting}</p><div class="row"><button class="big" data-close>닫기</button><button class="alt" id="signout">로그아웃</button></div></div>` : `<div class="fail"><h2>계정에 저장하기</h2><p>로그인하면 PC와 휴대폰에서 같은 게임을 이어 할 수 있어요. STEMRUSH 계정을 그대로 쓰고, 지금까지 한 게임도 계정으로 옮겨져요.</p><div class="row"><button class="big" id="signin">로그인</button><button class="alt" data-close>나중에</button></div></div>`, 'mini'); }
 const showWho = () => { const k = keep.status(), el = $('#acct'); el.textContent = k.name || '로그인'; el.classList.toggle('off', !!k.name && k.where !== 'account'); }; keep.onStatus(showWho); showWho();
@@ -317,8 +333,8 @@ function scrapLow() {   // spare N and R parts, keeping the best of each
   const u = used(), best = {}; for (const x of S.items) if (!best[x.id] || x.q > best[x.id].q) best[x.id] = x; const out = S.items.filter((x) => P(x).rar <= 1 && !u.has(x.u) && best[x.id] !== x && !P(x).module); if (!out.length) { toast('겹치는 N, R 부품이 없어요.'); return; }
   const n = out.reduce((a, x) => a + R.SCRAP[P(x).rar], 0); ask(`겹치는 N, R 부품 ${out.length}개를 분해할까요? 실리콘 ${num(n)}개를 받아요.`, '분해하기', () => { const s = new Set(out); S.items = S.items.filter((x) => !s.has(x)); S.si += n; save(); coin(); sfx.scrap(); go(page); });
 }
-document.addEventListener('change', (e) => { const k = e.target.dataset?.vol; if (k === 'voice') gasp(S.partner, 'heh'); else if (k === 'sfx') sfx.snap(); });
-document.addEventListener('input', (e) => { const v = e.target.dataset?.vol; if (v) { S.vol[v] = e.target.value / 100; save(); volume(); return; } const k = e.target.dataset?.oc; if (k) { S.build[k] = +e.target.value; e.target.nextElementSibling.textContent = `+${e.target.value}%`; lastRun = null; save(); const w = R.power(S.build); $('#watt b').textContent = `${num(w.total)}W${w.limit ? ` / ${num(w.limit)}W` : ''}`; } });
+document.addEventListener('change', (e) => { const k = e.target.dataset?.vol; if (k === 'voice') gasp(S.partner, 'heh'); else if (k === 'sfx' || k === 'all') sfx.snap(); else if (e.target.name === 'song') { S.vol.song = e.target.value; save(); volume(); nowOn(); } });
+document.addEventListener('input', (e) => { const v = e.target.dataset?.vol; if (v) { S.vol[v] = e.target.value / 100; e.target.nextElementSibling.textContent = e.target.value; save(); volume(); nowOn(); return; } const k = e.target.dataset?.oc; if (k) { S.build[k] = +e.target.value; e.target.nextElementSibling.textContent = `+${e.target.value}%`; lastRun = null; save(); const w = R.power(S.build); $('#watt b').textContent = `${num(w.total)}W${w.limit ? ` / ${num(w.limit)}W` : ''}`; } });
 $('#wish').addEventListener('change', (e) => { S.wish = e.target.value || null; save(); toast(S.wish ? `다음 웨이퍼부터 ${SOCKET_NAME(S.wish)} 부품이 세 배 자주 나와요.` : '지정한 소켓을 풀었어요.'); });
 $('#wafer').addEventListener('contextmenu', (e) => { const i = e.target.closest('[data-die]')?.dataset.die; if (i === undefined) return; e.preventDefault(); const w = wafer(); w.mark = (w.mark || []).includes(+i) ? w.mark.filter((x) => x !== +i) : [...(w.mark || []), +i]; save(); drawWafer(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('.run')) closePop(); });

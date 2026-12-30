@@ -9,6 +9,7 @@
 | `power` `fail` | [SFX - Circuit breaker](https://opengameart.org/content/sfx-circuit-breaker) | CleytonKauffman | CC0 |
 | `fan` | [Sound Effect Large Fan Loop](https://opengameart.org/content/sound-effect-large-fan-loop) | Kresiek The Furry | CC0 |
 | `drive` | [Retro Computer Noise](https://opengameart.org/content/retro-computer-noise) | aquinn | CC0 |
-| `main` | 이 게임을 위해 새로 만든 곡 | ACE-Step 1.5 (음악 모델) | |
+| `dash` `rock` `funk` `drum` `chip` | 이 게임을 위해 새로 만든 배경음악 | ACE-Step 1.5 (음악 모델) | |
+| `date-<동료>` | 동료마다 하나씩 새로 만든 데이트 곡 | ACE-Step 1.5 (음악 모델) | |
 
 길이를 다듬고 MP3로 바꿨습니다. `../voice/`의 일본어 음성은 Qwen3-TTS로 새로 설계한 목소리이고, 실제 성우나 다른 작품의 목소리를 본뜨지 않았습니다.

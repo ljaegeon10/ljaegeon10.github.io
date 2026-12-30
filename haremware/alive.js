@@ -1,8 +1,10 @@
 // The companions, alive: one flat picture that breathes, blinks, talks, lets its hair sway and changes its face.
-// <live-pic who="cora" [mood="shy"] [scene] [fit="cover"]> anywhere in the page; `scene` is her keepsake picture, shot like a film.
+// <live-pic who="cora" [mood="shy"] [scene] [cut="1"] [fit="cover"]> anywhere in the page; `scene` is her keepsake picture, shot like a film,
+// and with `cut` one of the other pictures of that day (cuts.js), which has no faces to change.
 // A picture comes with a sheet of faces (art/<who>-face.webp) and a small map of what may move (red: hair and cloth,
 // green: what floats, or the person in a scene, blue: where the scene's own effect lives). Where things are is in rig.js.
 import { RIG, MOODS } from './rig.js';
+import CUTS from './cuts.js';
 import { mouth } from './sound.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,10 +48,12 @@ void main() {
   for (int i = 0; i < 2; i++) { vec2 d = (o - glow[i].xy) / glow[i].z; c.rgb += tint[i] * glow[i].w * exp(-dot(d, d) * 2.2) * (c.rgb * .75 + .25 * c.a); }
   gl_FragColor = clamp(c, 0., 1.);
 }`;
-let gl = null, U = {}, cv = null, dead = false, two = false;   // two: WebGL 2, which can shrink pictures of any size smoothly
+let gl = null, U = {}, cv = null, dead = false, two = false, again = 0;   // two: WebGL 2, which can shrink pictures of any size smoothly
+/** a phone takes the painter away when it needs the memory, or while another app is in front: forget what was with it and start over */
+function lost() { gl = null; again = performance.now() + 400; for (const s of kept()) s.tex = null; }
 function open() {
-  if (gl || dead) return gl; cv = document.createElement('canvas'); const how = { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' }; gl = cv.getContext('webgl2', how); two = !!gl; gl ||= cv.getContext('webgl', how); if (!gl) { dead = true; return null; }
-  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; sets.clear(); });
+  if (gl?.isContextLost()) lost(); if (gl || dead || performance.now() < again) return gl; const own = cv = document.createElement('canvas'), how = { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' }; gl = cv.getContext('webgl2', how); two = !!gl; gl ||= cv.getContext('webgl', how); if (!gl || gl.isContextLost()) { gl = null; again = performance.now() + 3000; return null; }
+  cv.addEventListener('webglcontextlost', () => { if (cv === own && gl) lost(); });
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   try { const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P)); gl.useProgram(P);
     const n = gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(P, i).name; U[a.replace('[0]', '')] = gl.getUniformLocation(P, a); }
@@ -59,11 +63,12 @@ function open() {
   return gl;
 }
 const image = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('no ' + src)); i.src = src; });
-const sets = new Map();   // who + scene -> { ims, tex }, the ones used last stay
+const sets = new Map();   // who + scene -> { ims, tex }, the ones used last stay, and so do those on the page
+const kept = () => new Set([...sets.values(), ...[...all].map((l) => l.set).filter(Boolean)]);
 function fetchSet(name) {
   let s = sets.get(name); if (s) { sets.delete(name); sets.set(name, s); return s; }
-  s = { ims: null, tex: null }; sets.set(name, s); s.wait = Promise.all([image(`art/${name}.webp`), image(`art/${name}-face.webp`), image(`art/${name}-map.png`)]).then((ims) => { s.ims = ims; });
-  s.wait.catch(() => sets.delete(name)); if (sets.size > 7) { const [k, o] = sets.entries().next().value; if (o.tex && gl) o.tex.forEach((t) => gl.deleteTexture(t)); sets.delete(k); } return s;
+  s = { ims: null, tex: null }; sets.set(name, s); s.wait = Promise.all([image(`art/${name}.webp`), image(name.includes('-cut') ? 'art/none.png' : `art/${name}-face.webp`), image(`art/${name}-map.png`)]).then((ims) => { s.ims = ims; });
+  s.wait.catch(() => { if (sets.get(name) === s) sets.delete(name); }); const shown = new Set([...all].map((l) => l.set)); for (const [k, o] of sets) { if (sets.size <= 7) break; if (o === s || shown.has(o)) continue; if (o.tex && gl) o.tex.forEach((t) => gl.deleteTexture(t)); o.tex = null; sets.delete(k); } return s;
 }
 function textures(s) {
   if (s.tex) return s.tex; gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -102,17 +107,17 @@ const DRIFT = {
 /* ---------------------------------------------------------------- one living picture */
 const all = new Set(); let raf = 0, last = 0, tick = 0;
 class Live extends HTMLElement {
-  static get observedAttributes() { return ['mood', 'who']; }
+  static get observedAttributes() { return ['mood', 'who', 'cut']; }
   constructor() { super(); this.c = document.createElement('canvas'); this.x = this.c.getContext('2d'); this.at = 0; this.t = Math.random() * 60; this.age = 0; this.now = [0, 0, 0, 0]; this.from = this.to = 0; this.mix = 1; this.since = 9; this.blink = [2 + Math.random() * 2, 2.6 + Math.random() * 2]; this.say = [0, 0]; this.shot = [0.5, 0.42, 1]; this.want = [0.5, 0.5, 1]; this.rest = 0; }
   connectedCallback() { if (!this.c.isConnected) this.append(this.c); this.setAttribute('role', 'img'); this.start(); all.add(this); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
   disconnectedCallback() { all.delete(this); }
-  attributeChangedCallback(name, a, b) { if (a === b) return; if (name === 'who') { if (this.isConnected) this.start(); } else this.feel(b || ''); }
+  attributeChangedCallback(name, a, b) { if (a === b) return; if (name !== 'mood') { if (this.isConnected) this.start(); } else this.feel(b || ''); }
   get mood() { return this.getAttribute('mood') || ''; } set mood(m) { if (m === this.mood) { if (m) this.since = 0; } else m ? this.setAttribute('mood', m) : this.removeAttribute('mood'); }
-  start() { const w = this.getAttribute('who'), scene = this.hasAttribute('scene'); this.r = RIG[w]?.[scene ? 'scene' : 'stand']; if (!this.r) return; const s = this.set = fetchSet(w + (scene ? '-memory' : '')); this.x.clearRect(0, 0, this.c.width, this.c.height); this.done = false; this.from = this.to = this.idx(this.mood); this.mix = 1; s.wait.then(() => { if (this.set === s) { this.done = true; this.age = this.rest = 0; this.dispatchEvent(new Event('ready')); } }).catch(() => {}); }
+  start() { const w = this.getAttribute('who'), scene = this.hasAttribute('scene'), cut = this.getAttribute('cut'); this.r = cut ? CUTS[w]?.pics[cut - 1] : RIG[w]?.[scene ? 'scene' : 'stand']; if (!this.r) return; const s = this.set = fetchSet(w + (cut ? '-cut' + cut : scene ? '-memory' : '')); this.x.clearRect(0, 0, this.c.width, this.c.height); this.done = false; this.from = this.to = this.idx(this.mood); this.mix = 1; s.wait.then(() => { if (this.set === s) { this.done = true; this.age = this.rest = 0; this.tries = 0; this.dispatchEvent(new Event('ready')); } }).catch(() => { if (this.set !== s || (this.tries = (this.tries || 0) + 1) > 5) return; setTimeout(() => { if (this.set === s && this.isConnected) this.start(); }, this.tries * 1500); }); }
   idx(m) { const i = this.r ? this.r.moods.indexOf(MOODS.indexOf(m)) : 0; return i < 0 ? 0 : i; }
   feel(m) { this.since = this.rest = 0; if (!this.r) return; const i = this.idx(m); if (i === this.to) return; this.from = this.mix > 0.5 ? this.to : this.from; this.to = i; this.mix = 0; }
   /** where the camera of a scene looks: 'wide', 'near' or 'close' (her face), 'cut' jumps there */
-  look(how, cut) { this.rest = 0; const h = this.r?.faces[0].head, [W, H] = this.r?.size || [1, 1]; if (!h) return; const z = { wide: 1, near: 1.1, close: 1.3 }[how] || 1, f = this.r.faces, cx = f.reduce((s, q) => s + q.head[0], 0) / f.length / W, cy = f.reduce((s, q) => s + q.head[1], 0) / f.length / H; this.want = z === 1 ? [0.5, 0.45, 1] : [lerp(0.5, cx, 0.85), lerp(0.5, cy + 0.06, 0.85), f.length > 1 ? Math.min(z, 1.2) : z]; if (cut) this.shot = [...this.want]; }
+  look(how, cut) { this.rest = 0; const h = this.r?.faces[0].head, [W, H] = this.r?.size || [1, 1]; if (!h) return; /* the other pictures are close-ups already */ const z = (this.hasAttribute('cut') ? { near: 1.04, close: 1.1 } : { near: 1.1, close: 1.3 })[how] || 1, f = this.r.faces, cx = f.reduce((s, q) => s + q.head[0], 0) / f.length / W, cy = f.reduce((s, q) => s + q.head[1], 0) / f.length / H; this.want = z === 1 ? [0.5, 0.45, 1] : [lerp(0.5, cx, 0.85), lerp(0.5, cy + 0.06, 0.85), f.length > 1 ? Math.min(z, 1.2) : z]; if (cut) this.shot = [...this.want]; }
   frame(dt) {
     const w = this.clientWidth, h = this.clientHeight; if (!w || !h || !this.done || !this.r) return; const at = this.getBoundingClientRect(); if (at.bottom < 0 || at.top > innerHeight) return; const R = this.r, scene = this.hasAttribute('scene'), calm = still.matches, cover = !scene && (this.getAttribute('fit') === 'cover' || w / h > R.size[0] / R.size[1] * 1.15);
     this.at += dt; if (this.at < (scene ? 1 / 62 : 1 / 31)) return; dt = Math.min(this.at, 0.1); this.at = 0; if (!calm) this.t += dt; this.age += dt; this.since += dt; this.mix = clamp(this.mix + dt / 0.16);
@@ -155,5 +160,6 @@ class Live extends HTMLElement {
 }
 function loop(t) { if (!all.size) { raf = 0; return; } raf = requestAnimationFrame(loop); const dt = Math.min((t - last) / 1000, 0.1); last = t; if (document.hidden) return; for (const l of all) if (l.checkVisibility?.({ visibilityProperty: true }) ?? true) l.frame(dt); }
 customElements.define('live-pic', Live);
+document.addEventListener('visibilitychange', () => { for (const l of all) l.rest = 0; });   // drawn anew after another app was in front
 /** have a companion's pictures at hand before they are needed */
-export const warm = (who, scene) => { fetchSet(who + (scene ? '-memory' : '')).wait.catch(() => {}); };
+export const warm = (who, scene) => { for (const n of scene ? [who + '-memory', ...CUTS[who].pics.map((_, i) => `${who}-cut${i + 1}`)] : [who]) fetchSet(n).wait.catch(() => {}); };

@@ -19,6 +19,8 @@ function drop(o) { o.traverse((c) => { if (c.isInstancedMesh) c.dispose(); if (c
 const lit = (scene, renderer, k = 0.7) => { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = k; pm.dispose(); };
 
 /* ================================================================ pictures of parts */
+// a phone can take a 3D picture away while another app is in front. When it comes back, the light from all round has to be made again
+const back = (canvas, fn) => canvas.addEventListener('webglcontextrestored', fn);
 let shot = null; const pics = new Map(), wait = []; let busy = false;
 export function picture(p, cb, here) {   // cb gets the picture's address, now or in a moment
   if (pics.has(p.id)) { cb(pics.get(p.id)); return; }
@@ -31,7 +33,7 @@ function step() {
 const VIEW = { cpu: [-0.3, 1, 0.75], ram: [-1, 0.32, 0.25], board: [-0.18, 1, 0.62], gpu: [0.42, 0.42, 1], server: [0.42, 0.42, 1], cooler: [0.5, 0.5, 1], psu: [0.6, 0.6, 1], carrier: [0.2, 1, 0.5], ssd: [-0.3, 1, 0.8], hdd: [-0.45, 1, 0.8] };
 function draw(p) {
   const W = 288, H = 216;
-  /* a small picture needs no finer print */ if (!shot) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; const s = new THREE.Scene(); lit(s, r, 0.6); shot = { r, s, aim: lamps(s, r, 20), cam: new THREE.PerspectiveCamera(24, W / H, 0.1, 800) }; }
+  /* a small picture needs no finer print */ if (shot?.r.getContext().isContextLost()) { shot.r.dispose(); shot = null; } if (!shot) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = THREE.ACESFilmicToneMapping; const s = new THREE.Scene(); lit(s, r, 0.6); shot = { r, s, aim: lamps(s, r, 20), cam: new THREE.PerspectiveCamera(24, W / H, 0.1, 800) }; }
   const { r, s, cam } = shot, g = modelOf(p, { small: true }); s.add(g); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), v = new THREE.Vector3(...(p.module ? [0.4, 1, 0.8] : VIEW[p.kind])).normalize();
   // as close as the part's corners let the camera come
   cam.position.copy(c).add(v); cam.lookAt(c); cam.updateMatrixWorld(); const inv = cam.matrixWorldInverse.clone(), th = Math.tan(cam.fov * Math.PI / 360); let d = 0;
@@ -52,7 +54,7 @@ export class Bench {
     const o = this.orbit = new OrbitControls(this.cam, canvas); Object.assign(o, { enableDamping: true, dampingFactor: 0.09, minDistance: 24, maxDistance: 170, maxPolarAngle: 1.5, enablePan: true }); o.target.set(0, 1, 0); o.addEventListener('change', () => { this.dirty = true; });
     this.parts = new Map(); this.moves = []; this.on = false; this.dirty = true; this.cables = new THREE.Group(); s.add(this.cables); this.speed = 0;
     let down = null; canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; }); canvas.addEventListener('pointerup', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 7 && performance.now() - down[2] < 500) onPick(this.hit(e.clientX, e.clientY)); down = null; });
-    this.last = performance.now(); const loop = (t) => { this.tick(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    back(canvas, () => { lit(s, r, 0.4); this.dirty = true; }); this.last = performance.now(); const loop = (t) => { this.tick(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   size(w, h, shiftX = 0, shiftY = 0) {
     const key = [w, h, shiftX, shiftY, devicePixelRatio].join(); if (key === this.sized) return; this.sized = key;   // shift: how much of the canvas panels cover, so that the bench sits in what is left
@@ -116,8 +118,9 @@ export class Bench {
 
 /** one part by itself, turning, for the detail sheet */
 export class Stand {
-  constructor(canvas) { const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.toneMapping = THREE.ACESFilmicToneMapping; this.s = new THREE.Scene(); lit(this.s, r, 0.6); this.aim = lamps(this.s, r, 20); this.cam = new THREE.PerspectiveCamera(26, 1, 0.1, 900); this.o = new OrbitControls(this.cam, canvas); Object.assign(this.o, { enableDamping: true, enablePan: false, autoRotate: true, autoRotateSpeed: 1.6 }); const loop = () => { if (this.g && canvas.isConnected && canvas.offsetWidth) this.draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  constructor(canvas) { const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); r.toneMapping = THREE.ACESFilmicToneMapping; this.s = new THREE.Scene(); lit(this.s, r, 0.6); this.aim = lamps(this.s, r, 20); this.cam = new THREE.PerspectiveCamera(26, 1, 0.1, 900); this.o = new OrbitControls(this.cam, canvas); Object.assign(this.o, { enableDamping: true, enablePan: false, autoRotate: true, autoRotateSpeed: 1.6 }); back(canvas, () => lit(this.s, r, 0.6)); const loop = () => { if (this.gone) return; if (this.g && canvas.isConnected && canvas.offsetWidth) this.draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
   show(p) { if (this.g) drop(this.g); const g = this.g = modelOf(p, {}); this.s.add(g); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), R = b.getSize(new THREE.Vector3()).length() / 2; this.aim(c, R); this.o.target.copy(c); this.cam.position.copy(c).add(new THREE.Vector3(...(p.module ? [0.4, 1, 0.8] : VIEW[p.kind])).normalize().multiplyScalar(R * 4.6)); this.o.minDistance = R * 1.4; this.o.maxDistance = R * 8; }
   draw() { const c = this.r.domElement, w = c.clientWidth, h = c.clientHeight; if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); } this.o.update(); this.g.traverse((o) => { if (o.userData.spin) o.rotation.z -= 0.06; }); this.r.render(this.s, this.cam); }
-  hide() { if (this.g) { drop(this.g); this.g = null; } }
+  /** give the 3D picture back: a browser only keeps a few at a time (eight on a phone) and takes the oldest, a companion's, for a new one */
+  end() { if (this.gone) return; this.gone = true; if (this.g) drop(this.g); this.g = null; this.o.dispose(); this.s.environment?.dispose(); this.r.dispose(); this.r.forceContextLoss(); }
 }
