@@ -664,6 +664,8 @@ void main() {
 #endif
     return;
   }
+  // Four, in words a compiler cannot see through: unrolled, march() is copied up to twenty times and D3D takes 5 s for it.
+  int FOUR = min(4, 4 + u_maxSteps);
   float safe = min(dd.x - 1.0, dd.y - 0.5);    // radius around the probe known to be empty
 
 #ifndef TOP
@@ -674,9 +676,9 @@ void main() {
   float hu = hasUp ? 1.0 : 0.0;
   g_pw[0] = hu * (1.0 - lk.b) * (1.0 - lk.r); g_pw[1] = hu * (1.0 - lk.b) * lk.r;
   g_pw[2] = hu * lk.b * (1.0 - lk.g);         g_pw[3] = hu * lk.b * lk.g;
-  for (int k = 0; k < 4; k++) g_P[k] = (ui + vec2(float(k & 1), float(k >> 1)) + 0.5) * u_sU + u_poffU;
+  for (int k = 0; k < FOUR; k++) g_P[k] = (ui + vec2(float(k & 1), float(k >> 1)) + 0.5) * u_sU + u_poffU;
 #ifdef BFIX
-  for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < FOUR; k++) {
     if (g_pw[k] > 0.0) {
       vec2 d2;
       probePos(ivec2(ui) + ivec2(k & 1, k >> 1), u_sU, u_poffU, u_maxRelocU, g_P[k], d2);
@@ -691,7 +693,7 @@ void main() {
 
   vec3 sum = vec3(0.0);
   vec2 dsum = vec2(0.0);
-  for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < FOUR; k++) {
     int r = bin * 4 + k;
     float ang = (float(r) + 0.5) * u_angStep;
     vec2 dir = vec2(cos(ang), sin(ang));
@@ -707,7 +709,7 @@ void main() {
       rad = vec3(0.0);
       mom = vec2(0.0);
       vec2 a = X + dir * u_t0;
-      for (int j = 0; j < 4; j++) {
+      for (int j = 0; j < FOUR; j++) {
         if (g_pw[j] <= 0.0) continue;
         vec2 seg = g_P[j] + dir * u_tB - a;
         float len = max(length(seg), 1e-3);

@@ -580,6 +580,7 @@ void main() {
   } else if (type == 3) {
     vec2 q = p - v_g0.xy;
     if (dot(q, q) > v_g0.z * v_g0.z) discard;
+#ifdef FX_VEILS
   } else if (type == 6 || type == 7 || type == 9 || type == 14) {
     vec2 lp = layerPx(p, v_g3.y);
     float levels = max(mod(v_g2.z, 16.0), 1.0);
@@ -602,6 +603,7 @@ void main() {
       float side = clamp(floor(g * 4.0 + 0.5 + th * 0.6), -1.0, 1.0);
       shadeMul *= 1.0 + v_g3.z * side;
     }
+#endif
   } else if (type == 8) {
     float rowH = max(floor(v_g2.w), 1.0), from = fract(v_g2.w) / 0.99;
     int sd = int(v_g1.x + 0.5);                          // 0 down, 1 right, 2 up, 3 left
@@ -617,6 +619,7 @@ void main() {
     float cx = (sideways ? v_g0.y : v_g0.x) + (h2 - 0.5) * 2.0 * v_g2.y * (0.3 + t);
     if (abs(floor(sideways ? p.y : p.x) + 0.5 - cx) > hw) discard;
     a *= 1.0 - 0.6 * t;
+#ifdef FX_VEILS
   } else if (type == 11) {
     // CAUSTIC: net lines + knots, broken by grain, thinned (dithered) by the rim and the top → bottom fade
     if (p.x < v_g0.x || p.y < v_g0.y || p.x >= v_g0.z || p.y >= v_g0.w) discard;
@@ -637,6 +640,7 @@ void main() {
     float keep = rim * mix(v_g3.x, v_g3.y, ty);
     if (keep < 0.999 && keep <= vnoiseW(lp / (cell * 0.6) + 31.7, 0.0)) discard;   // whole stretches drop out
     a *= knot ? 1.0 : 0.55;
+#endif
   }
   ivec2 px = ivec2(p);
   if (v_flags.w > 0 || v_g5.x > 0.5) {

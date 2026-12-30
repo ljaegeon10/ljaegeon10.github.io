@@ -413,7 +413,7 @@ const solidZ = (D) => `z >= ${f(D.playMin - 0.004)} && z <= ${f(D.playMax + 0.02
  *  caster in [0, DIL) px, g = what is here; both hold the solid's occluder OPACITY (occ 255 = 1; the OCC_CAST band =
  *  a form caster), r the most opaque one in reach. A SLOT (a mark painted on a form caster: the mask's SLOT_BYTE)
  *  casts as that caster does, so it counts as OCC_CAST in r; in g it keeps its own value (under 0.5: no solid). */
-const MAP_DILATE_FS = (/** @type {string} */ SOLID_Z, /** @type {number} */ DIL) => /* glsl */`#version 300 es
+const MAP_DILATE_FS = (/** @type {string} */ SOLID_Z) => /* glsl */`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D u_map;     // world px: r = z byte, g = occluder opacity (${SLOT_BYTE} / 255: a slot)
 uniform vec2 u_toLight;
@@ -429,7 +429,7 @@ void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy), hi = textureSize(u_map, 0) - 1;
   vec2 own = castAt(ip);
   float m = own.x;
-  for (int j = 1; j < ${DIL}; j++) {
+  for (int j = 1; j < CAST_STRIDE; j++) {
     if (m > ${f(FORM_HI)}) break;
     m = max(m, castAt(clamp(ip + ivec2(floor(u_toLight * float(j) + 0.5)), ivec2(0), hi)).x);
   }
@@ -442,7 +442,7 @@ void main() {
  * world space — and nothing outside the buffer; without one every solid, edge texels extended.
  * r = any such solid in [0, DIL) px, g = here.
  */
-const DILATE_FS = (/** @type {string} */ SOLID_Z, /** @type {number} */ DIL) => /* glsl */`#version 300 es
+const DILATE_FS = (/** @type {string} */ SOLID_Z) => /* glsl */`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 uniform sampler2D u_gAlbedo;  // a = occluder opacity
 uniform sampler2D u_gAux;     // r = z byte
@@ -462,19 +462,19 @@ float solidAt(ivec2 q, ivec2 hi) {
 void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy), hi = textureSize(u_gAux, 0) - 1;
   float own = solidAt(ip, hi), m = own;
-  for (int j = 1; j < ${DIL}; j++) {
+  for (int j = 1; j < CAST_STRIDE; j++) {
     if (m > ${f(FORM_HI)}) break;
     m = max(m, solidAt(ip + ivec2(floor(u_toLight * float(j) + 0.5)), hi));
   }
   o_color = vec4(m, own, 0.0, 1.0);
 }`;
 
-const sunFS = (/** @type {number} */ steps, /** @type {number} */ rays, /** @type {import('../depth.js').DepthModel} */ D, /** @type {number} */ DIL) => /* glsl */`#version 300 es
+const sunFS = (/** @type {number} */ steps, /** @type {number} */ rays, /** @type {import('../depth.js').DepthModel} */ D) => /* glsl */`#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 #define STEPS ${steps}
 #define NEAR ${steps >= 12 ? 8 : 4}
 uniform sampler2D u_gAux;     // r = z byte, g = emissive, ba = normal
-uniform sampler2D u_occ;      // the FRAME's play-plane solids, dilated (r = within ${DIL} px toward the light, g = here)
+uniform sampler2D u_occ;      // the FRAME's play-plane solids, dilated (r = within CAST_STRIDE px toward the light, g = here)
 uniform sampler2D u_map;      // WORLD px, the scene's play layer: r = z byte, g = occluder opacity
 uniform sampler2D u_mapOcc;   // WORLD px, the scene's solids dilated like u_occ (g under 0.5: 0, or the mark of a slot in a form caster)
 uniform ivec4 u_mapRect;      // xy: map texel = buffer px + xy, zw = map size - 1 (z < 0: no caster map)
@@ -589,7 +589,7 @@ float shadowTerm(ivec2 ip, float z, ivec2 size, bool solid) {
   return sh < 0.25 ? 0.0 : sh < 0.75 ? 0.5 : 1.0;
 }
 
-// Play-plane solids at buffer px q: x = any solid within ${DIL} px toward the light, y = solid here. The scene's
+// Play-plane solids at buffer px q: x = any solid within CAST_STRIDE px toward the light, y = solid here. The scene's
 // own from the world mask (exists outside the view too), the frame's from u_occ (inside the buffer only).
 vec2 occAt(ivec2 q, ivec2 hi) {
   if (u_mapRect.z < 0) return texelFetch(u_occ, clamp(q, ivec2(0), hi), 0).rg;
@@ -606,12 +606,12 @@ float casterAt(ivec2 q, ivec2 hi, float d) {
   return o;
 }
 
-// The exact px from a march sample to the caster its dilated value saw (0 … ${DIL - 1}; a solid, or a slot of a form
-// caster): the march steps ${DIL} px at a time, so without it the distance to a caster would depend on where in a
+// The exact px from a march sample to the caster its dilated value saw (0 … CAST_STRIDE - 1; a solid, or a slot of a form
+// caster): the march steps CAST_STRIDE px at a time, so without it the distance to a caster would depend on where in a
 // stride the receiver sits.
 float aheadTo(ivec2 q, ivec2 hi) {
-  for (int j = 0; j < ${DIL}; j++) { float v = occAt(q + ivec2(floor(u_toLight * float(j) + 0.5)), hi).y; if (v > 0.5 || ${SLOT_GLSL('v')}) return float(j); }
-  return float(${DIL - 1});
+  for (int j = 0; j < CAST_STRIDE; j++) { float v = occAt(q + ivec2(floor(u_toLight * float(j) + 0.5)), hi).y; if (v > 0.5 || ${SLOT_GLSL('v')}) return float(j); }
+  return float(CAST_STRIDE - 1);
 }
 
 // Does the FORM CASTER a march sample saw at q (dilated: its face is aheadTo px on) shade a receiver t px from q?
@@ -659,8 +659,8 @@ float castTerm(ivec2 ip, ivec2 size, bool solid, float here) {
     if (solid) spread = 0.0;                               // (its own face: one ray, like a slab's)
   } else if (solid) {
     // the face of a slab: how much of its own body lies between this pixel and the light?
-    float run = float(${Math.max(DIL, 8)} + 1);                 // (soak is whole px at any frame size: at least 8 px looked at)
-    for (int k = 1; k <= ${Math.max(DIL, 8)}; k++) {
+    float run = float(SOAK_LOOK + 1);                 // (soak is whole px at any frame size: at least 8 px looked at)
+    for (int k = 1; k <= SOAK_LOOK; k++) {
       if (occAt(ip + ivec2(floor(u_toLight * float(k) + 0.5)), hi).y < 0.5) { run = float(k); break; }
     }
     if (run > u_soak.y + 0.5) return fl;
@@ -672,14 +672,14 @@ float castTerm(ivec2 ip, ivec2 size, bool solid, float here) {
   float ta = 1.0e4, tb = 1.0e4;                            // px to the first caster on each ray
   bool own = form;                                         // still inside the form caster this px belongs to
   for (int i = 0; i < ${CAST_TAPS}; i++) {
-    float t = start + float(i * ${DIL});
+    float t = start + float(i * CAST_STRIDE);
     vec2 c = p0 + u_toLight * t;
     if (own) {
       if (isBody(occAt(ivec2(floor(c)), hi).y)) continue;  // its own body (a mark painted on it too): not its shadow
       own = false; base = t - 1.0;                         // left it here: the cast distance counts from this point
       // … at the exact px, not the sample: a form caster's reach is a hard length, and measured from a sample it
       // would end one stride sooner or later from column to column (a comb along the shadow's far end)
-      for (int k = 1; k < ${DIL}; k++) {
+      for (int k = 1; k < CAST_STRIDE; k++) {
         float tk = t - float(k);
         if (tk < start || isBody(occAt(ivec2(floor(p0 + u_toLight * tk)), hi).y)) break;
         base = tk - 1.0;
@@ -692,7 +692,7 @@ float castTerm(ivec2 ip, ivec2 size, bool solid, float here) {
     // rings a short shadow with a flat half-tone px. So a shadow is crisp near its caster and soft from where the
     // band is a whole px wide (0.5 / spread px from the receiver: 8 px at the default spread)
     bool fan = spread * (t - base) >= 0.5;
-    vec2 lat = fan ? perp * (spread * (t - base + float(${DIL / 2}))) : vec2(0.0);
+    vec2 lat = fan ? perp * (spread * (t - base + float(CAST_STRIDE) * 0.5)) : vec2(0.0);
     // (a form caster shades no farther than u_form.x px and than its own body allows, a mover no farther than
     // u_actor px: all counted from the RECEIVER, t, not from where the ray left the receiver's own body, or one thin
     // caster above a tall form caster would shade the whole column of it; past that the ray goes on to the next caster)
@@ -702,7 +702,7 @@ ${rays > 1 ? /* glsl */`    if (!fan) tb = ta;
       if (tb > 9.0e3) { ivec2 q = ivec2(floor(c - lat)); float o = casterAt(q, hi, t); if (o > 0.5 && (!isForm(o) || formHit(q, hi, t))) tb = t; }
       // a form caster thinner than the fan stands BETWEEN the two rays (a pole, a rail): a ray down the middle finds
       // it, within the reach of a form caster only. One ray of three: its shadow goes on as a half tone, in one piece
-      if (min(ta, tb) > 9.0e3 && t <= u_form.x + float(${DIL})) { ivec2 q = ivec2(floor(c)); float o = casterAt(q, hi, t); if (isForm(o) && formHit(q, hi, t)) ta = t; }
+      if (min(ta, tb) > 9.0e3 && t <= u_form.x + float(CAST_STRIDE)) { ivec2 q = ivec2(floor(c)); float o = casterAt(q, hi, t); if (isForm(o) && formHit(q, hi, t)) ta = t; }
     }
     if (max(ta, tb) < 9.0e3) break;` : /* glsl */`    tb = ta;
     if (ta < 9.0e3) break;`}
@@ -822,8 +822,8 @@ export function createSunPass(gl, caps, size) {
   const target = createTarget(gl, { width: size.width, height: size.height, attachments: [{ filter: gl.NEAREST }] });
   // dilated play-plane solids for the cast march (RG8 is colour-renderable in WebGL2)
   const occ = createTarget(gl, { width: size.width, height: size.height, attachments: [{ internalFormat: gl.RG8, format: gl.RG, type: gl.UNSIGNED_BYTE, filter: gl.NEAREST }] });
-  const dilate = createProgram(gl, FULLSCREEN_VS, DILATE_FS(SOLID_Z, DIL), 'sun.dilate');
-  const mapDilate = createProgram(gl, FULLSCREEN_VS, MAP_DILATE_FS(SOLID_Z, DIL), 'sun.mapDilate');
+  const dilate = createProgram(gl, FULLSCREEN_VS, DILATE_FS(SOLID_Z), 'sun.dilate');
+  const mapDilate = createProgram(gl, FULLSCREEN_VS, MAP_DILATE_FS(SOLID_Z), 'sun.mapDilate');
   /** @type {Record<string, import('../gl.js').Program>} */
   const programs = {};
   let quality = 'high';
@@ -958,7 +958,7 @@ export function createSunPass(gl, caps, size) {
 
   const program = (q) => {
     const key = q in STEPS ? q : 'high';
-    return programs[key] || (programs[key] = createProgram(gl, FULLSCREEN_VS, sunFS(STEPS[key], key === 'low' ? 1 : 2, D, DIL), 'sun.' + key));
+    return programs[key] || (programs[key] = createProgram(gl, FULLSCREEN_VS, sunFS(STEPS[key], key === 'low' ? 1 : 2, D), 'sun.' + key));
   };
   program(quality);
 

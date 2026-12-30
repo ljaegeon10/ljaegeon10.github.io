@@ -1,9 +1,9 @@
 // 폴라리스 그림 공통: 색, 하늘, 빛. 모든 장면이 이 재료를 나눠 쓴다. (엔진: xikhar/pixelcore, MIT)
-import * as E from '../engine/pixelcore.js';
+import * as E from '../engine/polaris.js';
 import { paintLobes } from '../engine/lobes.js';
 import { mottled } from '../engine/lobes/mottled.js';
 import { heaped } from '../engine/lobes/heaped.js';
-export * from '../engine/pixelcore.js';
+export * from '../engine/polaris.js';
 export { paintLobes, mottled, heaped };
 const { rampFrom, hexToLinear, clamp, hash1, hash2, valueNoise, shapeCurve, shapePoly, shapeRect, shapeFn, shapeEdge, shapeOp, formFlat, formPlane, formRound, formRelief, formBevel, formSweep, patternOf, paintSurface, skyGradient, starField } = E;
 

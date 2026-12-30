@@ -175,6 +175,8 @@ export class FxBatch {
     this._resetVeil();
     /** @type {WebGL2RenderingContext|null} */ this._gl = null;
     this._prog = null; this._vao = null; this._vbo = null;
+    /** 0 = no veil or caustic drawn yet (their code is not compiled), 1 = one was put, 2 = built with them */
+    this._veils = 0;
     this._bufW = 0; this._bufH = 0;
   }
 
@@ -627,6 +629,7 @@ export class FxBatch {
   }
 
   _put(type, a, b, c, d, lineR, color, alpha, e = 0, g = 0) {
+    if (this._veils === 0 && (type === FX_VEIL || type === FX_VEIL_RECT || type === FX_PLUME || type === FX_VEIL_PATH || type === FX_CAUSTIC)) this._veils = 1;
     if (this._air && this.skipAir) return -1;
     const i = this._next(), f = this._f, u = this._u;   // _next() may reallocate: read the views after it
     f[i] = a; f[i + 1] = b; f[i + 2] = c; f[i + 3] = d;
@@ -1057,7 +1060,8 @@ export class FxBatch {
 
   /** The program, or its second build for frames with held marks (fx.glsl.js FX_HELD). @param {WebGL2RenderingContext} gl @param {boolean} held */
   _build(gl, held) {
-    const prog = held ? createProgram(gl, defined(FX_VS, 'FX_HELD'), defined(FX_FS, 'FX_HELD'), 'fx held') : createProgram(gl, FX_VS, FX_FS, 'fx');
+    const V = this._veils, fs = V ? defined(FX_FS, 'FX_VEILS') : FX_FS;      // veils and caustics are nine tenths of what the compiler has to do: only for who draws one
+    const prog = held ? createProgram(gl, defined(FX_VS, 'FX_HELD'), defined(fs, 'FX_HELD'), V ? 'fx held veils' : 'fx held') : createProgram(gl, FX_VS, fs, V ? 'fx veils' : 'fx');
     gl.useProgram(prog.program);
     gl.uniform1i(prog.loc.u_aux, 0);
     gl.uniform1i(prog.loc.u_sun, 1);
@@ -1116,6 +1120,7 @@ export class FxBatch {
     const gl = this._gl, n = this.count, held = this._held || this.cover;
     this.lastCount = n; this.tagged = 0; this._covered = false;
     if (!gl || !this._prog || n === 0) return 0;
+    if (this._veils === 1) { this._veils = 2; gl.deleteProgram(this._prog.program); this._prog = this._build(gl, false); if (this._heldProg) { gl.deleteProgram(this._heldProg.program); this._heldProg = null; } }
     if (held) this.prepare();
     const prog = held ? this._heldProg : this._prog;
     const scene = this._readsScene ? this._copyScene(gl, target) : null;

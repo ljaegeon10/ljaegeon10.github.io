@@ -1,5 +1,5 @@
 // 도트 인형: 작은 화면에 모양을 찍고, 겹친 곳에 틈선을, 해를 보는 가장자리에 1px 역광을 넣은 뒤 엔진에 넘긴다.
-import { makeStyle } from '../engine/pixelcore.js';
+import { makeStyle } from '../engine/polaris.js';
 const FLAT = (z, e) => makeStyle({ z, occ: 0, emis: e, emisGI: e ? 0 : null, outline: null, shade: 'flat' });
 const mix = (a, b, k) => { const f = (s) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k); return (f(16) << 16) | (f(8) << 8) | f(0); };
 export { mix };

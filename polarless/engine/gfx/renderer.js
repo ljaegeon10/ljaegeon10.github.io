@@ -79,7 +79,7 @@ import { unitOf } from '../core/scale.js';
 import { often, takes } from '../core/options.js';
 import { UiBatch } from './passes/uipass.js';
 import { createPresentPass } from './passes/present.js';
-import { createSunPass } from './passes/sun.js';
+import { castStride, createSunPass } from './passes/sun.js';
 import { createGIPass, createEmitted } from './passes/gi.js';
 import { createSkyMap } from './passes/gi-sky.js';
 import { createShaftsPass } from './passes/shafts.js';
@@ -695,6 +695,14 @@ const LIVE_LAYER_OPTIONS = takes('r.addLiveLayer', 'x y w h z parallax draw glow
 const LAYERS_OPTIONS = takes('r.setLayers', 'keep casters');
 const SPREAD_OPTIONS = often(takes('r.setEnvironmentSpread', 'cell phase window'));
 
+/** The `#define`s of a renderer of this depth model and view size (gl.js warmPrograms wants them before there is one).
+ * @param {import('./depth.js').DepthModel} D @param {number} W @param {number} H */
+export function viewDefines(D, W, H) {
+  const fl = (/** @type {number} */ n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+  return `${D.glsl}#define VIEW_W ${fl(W)}\n#define VIEW_H ${fl(H)}\n#define VIEW_HALF vec2(${fl(W / 2)}, ${fl(H / 2)})\n`
+    + `#define CAST_STRIDE ${castStride(unitOf(W, H))}\n#define SOAK_LOOK ${Math.max(8, castStride(unitOf(W, H)))}\n`;      // (the sun pass: sun.js castStride)
+}
+
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {RendererOptions} [opts]
@@ -708,9 +716,8 @@ export function createRenderer(canvas, opts = {}) {
   const D = !od ? DEPTH : typeof od.glsl === 'string' && od.Z ? od : createDepthModel(od);
   /** size handed to every pass factory: the buffer, plus the depth model and the view */
   const bufSize = Object.freeze({ width: BW, height: BH, depth: D, viewWidth: W, viewHeight: H, pad: PAD });
-  const fl = (/** @type {number} */ n) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
   /** `#define`s every shader of this renderer gets (gl.js setShaderDefines): the depth model and the view size */
-  const shaderDefines = `${D.glsl}#define VIEW_W ${fl(W)}\n#define VIEW_H ${fl(H)}\n#define VIEW_HALF vec2(${fl(W / 2)}, ${fl(H / 2)})\n`;
+  const shaderDefines = viewDefines(D, W, H);
   const lb = opts.letterbox ?? [0.027, 0.031, 0.039];
   const letterbox = new Float32Array([lb[0], lb[1], lb[2], 1]);
   const autoResize = opts.autoResize !== false;

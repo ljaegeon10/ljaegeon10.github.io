@@ -28,7 +28,7 @@ export function createContext(canvas) {
   const gl = /** @type {WebGL2RenderingContext|null} */ (canvas.getContext('webgl2', {
     alpha: false, antialias: false, depth: false, stencil: false,
     premultipliedAlpha: false, preserveDrawingBuffer: false,
-    powerPreference: 'high-performance', desynchronized: true,
+    powerPreference: 'high-performance', desynchronized: false,
   }));
   if (!gl) throw new Error('WebGL2 is required but not available');
   const extFloat = gl.getExtension('EXT_color_buffer_float');
@@ -156,19 +156,25 @@ void main() {
  * @returns {Program}
  */
 export function createProgram(gl, vsSource, fsSource, name = 'program') {
-  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource, name + '.vs');
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource, name + '.fs');
-  const program = /** @type {WebGLProgram} */ (gl.createProgram());
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(program);
-    gl.deleteProgram(program);
-    throw new Error(`[gl] link failed for ${name}: ${log}`);
+  const trim = TRIM.get(gl)?.[name];
+  if (trim) fsSource = trimShader(fsSource, trim, name);
+  const early = takeWarm(gl, name, vsSource, fsSource);
+  let program = early;
+  if (!program) {
+    const vs = compileShader(gl, gl.VERTEX_SHADER, vsSource, name + '.vs');
+    const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSource, name + '.fs');
+    program = /** @type {WebGLProgram} */ (gl.createProgram());
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(program);
+      gl.deleteProgram(program);
+      throw new Error(`[gl] link failed for ${name}: ${log}`);
+    }
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
   }
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
 
   /** @type {Record<string, WebGLUniformLocation|null>} */
   const loc = {};
@@ -190,6 +196,7 @@ export function createProgram(gl, vsSource, fsSource, name = 'program') {
     const info = gl.getActiveAttrib(program, i);
     if (info) attr[info.name] = gl.getAttribLocation(program, info.name);
   }
+  globalThis.PROGS?.set(name, [vsSource, fsSource, program]);      // (development: the tool that packs the shaders listens here)
   return {
     program, loc, attr,
     use() { gl.useProgram(program); },
@@ -201,6 +208,80 @@ export function createProgram(gl, vsSource, fsSource, name = 'program') {
     },
   };
 }
+
+// ---- START-UP: programs made ahead, side by side -----------------------------------------------
+// Asking a program for its state right after linkProgram() makes the browser wait for the driver's compiler, one program after the
+// other, with the page frozen. warmPrograms() starts them all, asks nothing, and looks in now and then while the page goes on;
+// createProgram() then finds its program finished. A program whose source is not the one that was warmed is made as before.
+
+/** @type {WeakMap<object, Map<string, { key: string, program: WebGLProgram, shaders: WebGLShader[] }>>} by name, source key and defines */
+const WARM = new WeakMap();
+/** @type {WeakMap<object, Record<string, Record<string, string>>>} */
+const TRIM = new WeakMap();
+
+/** Features a page never uses, folded away before the compiler sees them: { program name: { uniform: its constant value } }.
+ * @param {WebGL2RenderingContext} gl @param {Record<string, Record<string, string>>} map */
+export function setShaderTrim(gl, map) { TRIM.set(gl, map); }
+/** @param {string} fs @param {Record<string, string>} o @param {string} name */
+function trimShader(fs, o, name) {
+  for (const k in o) {
+    const n = fs.replace(new RegExp('uniform\\s+(\\w+)\\s+' + k + '\\s*;'), (_, t) => `const ${t} ${k} = ${o[k]};`);
+    if (n === fs) console.warn(`[gl] trim: ${name} has no uniform ${k}`);
+    fs = n;
+  }
+  return fs;
+}
+/** What a source is known by: its length and an FNV hash. @param {string} a @param {string} b */
+export function sourceKey(a, b) {
+  let h = 2166136261;
+  for (const s of [a, b]) for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (a.length + b.length) + '.' + (h >>> 0).toString(36);
+}
+/**
+ * Compile and link `list` without blocking. Call it on the canvas' context before the renderer is made, after setShaderDefines().
+ * @param {WebGL2RenderingContext} gl
+ * @param {Array<[string, string, string, string]>} list  name, sourceKey() of what createProgram() will be handed, vertex and fragment source
+ * @param {(share: number) => void} [onProgress] 0 … 1
+ */
+export async function warmPrograms(gl, list, onProgress = () => {}) {
+  const ext = gl.getExtension('KHR_parallel_shader_compile'), all = [], defs = DEFINES.get(gl) || '';
+  const start = (/** @type {number} */ type, /** @type {string} */ src) => {
+    const sh = /** @type {WebGLShader} */ (gl.createShader(type));
+    gl.shaderSource(sh, withDefines(src, defs)); gl.compileShader(sh);
+    return sh;
+  };
+  for (const [name, key, vs, fs] of list) {
+    const program = /** @type {WebGLProgram} */ (gl.createProgram()), shaders = [start(gl.VERTEX_SHADER, vs), start(gl.FRAGMENT_SHADER, fs)];
+    for (const sh of shaders) gl.attachShader(program, sh);
+    gl.linkProgram(program);
+    all.push({ key: name + key + defs, program, shaders });
+  }
+  let made = WARM.get(gl);
+  if (!made) WARM.set(gl, made = new Map());
+  gl.flush();
+  const left = new Set(all);
+  while (left.size) {
+    await new Promise((f) => setTimeout(f, 8));
+    if (gl.isContextLost()) return;
+    if (ext) { for (const e of left) if (gl.getProgramParameter(e.program, ext.COMPLETION_STATUS_KHR)) left.delete(e); }
+    else for (const e of left) { gl.getProgramParameter(e.program, gl.LINK_STATUS); left.delete(e); break; }      // no way to ask: one at a time, the page breathes between
+    onProgress(1 - left.size / all.length);
+  }
+  for (const e of all) made.set(e.key, e);
+}
+/** @param {WebGL2RenderingContext} gl @param {string} name @param {string} vs @param {string} fs @returns {WebGLProgram|null} */
+function takeWarm(gl, name, vs, fs) {
+  const m = WARM.get(gl), k = m?.size ? name + sourceKey(vs, fs) + (DEFINES.get(gl) || '') : '', e = m?.get(k);
+  if (!m || !e) return null;
+  m.delete(k);
+  const ok = gl.getProgramParameter(e.program, gl.LINK_STATUS);
+  for (const sh of e.shaders) gl.deleteShader(sh);
+  if (ok) return e.program;
+  gl.deleteProgram(e.program);
+  return null;
+}
+/** How many were warmed and not asked for yet (tools). @param {WebGL2RenderingContext} gl */
+export const warmLeft = (gl) => WARM.get(gl)?.size || 0;
 
 /** @type {WeakMap<object, string>} per-context `#define` block (setShaderDefines) */
 const DEFINES = new WeakMap;
@@ -214,13 +295,15 @@ export function setShaderDefines(gl, text) { DEFINES.set(gl, text || ''); }
 /** @param {WebGL2RenderingContext} gl @returns {string} the registered block ('' when none) */
 export function getShaderDefines(gl) { return DEFINES.get(gl) || ''; }
 
+/** @param {string} source @param {string} defs */
+function withDefines(source, defs) {
+  const m = defs ? /^\s*#version[^\n]*\n/.exec(source) : null;
+  return m ? m[0] + defs + (defs.endsWith('\n') ? '' : '\n') + source.slice(m[0].length) : source;
+}
+
 function compileShader(gl, type, source, name) {
   const sh = /** @type {WebGLShader} */ (gl.createShader(type));
-  const defs = DEFINES.get(gl);
-  if (defs) {
-    const m = /^\s*#version[^\n]*\n/.exec(source);
-    if (m) source = m[0] + defs + (defs.endsWith('\n') ? '' : '\n') + source.slice(m[0].length);
-  }
+  source = withDefines(source, DEFINES.get(gl) || '');
   gl.shaderSource(sh, source);
   gl.compileShader(sh);
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
