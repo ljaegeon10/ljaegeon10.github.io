@@ -237,7 +237,8 @@ export const around = (w, i) => nextTo(i).filter((j) => byId[w.dies[j]].rar >= 2
 /* ---------- money */
 export const DIE_COST = 100, WAFER_COST = 400;
 export const SCRAP = [12, 30, 90, 280, 700], CRAFT = [60, 160, 480, 1500, 3800];
-export const benchPay = (t) => Math.round(60 + t * 0.35);
+export const benchPay = (t) => Math.round(200 + t * 0.7), againPay = (t) => Math.round(benchPay(t) / 4);   // the same rig once more pays a quarter
+export const TIER_BONUS = 1500, farmRate = (r) => Math.round(150 + (r.work + r.ai) * 0.4);   // the farm pays by the hour
 
 /* ---------- jobs: what somebody wants from a PC. want(result, build) gives what is still missing, '' when all is well */
 export const JOBS = [
@@ -254,7 +255,7 @@ export const JOBS = [
   { id: 'retro', make: () => { const y = pick([2010, 2012, 2014, 2016], Math.random); return { y, text: `CPU, 보드, 그래픽이 모두 ${y}년이나 그 전에 나온 PC`, pay: 1.2 }; },
     miss: (j, r, b) => { const late = [b.cpu, b.board, ...b.gpu].map(P).find((p) => p.year > j.y); return late ? `${late.year}년에 나온 ${late.name}, 이 부품 때문에 안 돼요.` : ''; } },
 ];
-export function makeJob(best, from) { const J = pick(JOBS, Math.random), j = J.make(clamp(best * (0.85 + Math.random() * 0.4), 120, 2600)); return { ...j, kind: J.id, from, pay: Math.round((350 + best * 0.7) * j.pay / 10) * 10 }; }
+export function makeJob(best, from) { const J = pick(JOBS, Math.random), j = J.make(clamp(best * (0.85 + Math.random() * 0.4), 120, 2600)); return { ...j, kind: J.id, from, pay: Math.round((800 + best * 1.4) * j.pay / 10) * 10 }; }
 export const jobMiss = (j, r, b) => JOBS.find((x) => x.id === j.kind).miss(j, r, b);
 
 /** What becomes of a build when an item goes in: { b } the new build, or { why } it cannot. A filled place is swapped,

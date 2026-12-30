@@ -12,9 +12,11 @@ const P = R.P;
 
 /* ================================================================ what is kept (in this browser) */
 const KEY = 'haremware';
-const fresh = () => ({ v: 1, credit: 1500, si: 40, uid: 1, items: [], seen: {}, build: R.emptyBuild(), wafers: {}, host: 'all', wish: null, love: {}, met: [], partner: 'matera', talked: {}, energy: 3, jobs: [], done: 0, best: 0, tier: 'F', paid: 0, farm: null, opened: 0, mute: false, intro: 0, bond: {}, said: {}, lounge: { at: 0, who: [], pat: {} }, wall: null, vol: { music: 0.5, voice: 1, sfx: 0.8 } });
+const fresh = () => ({ v: 1, pay2: 1, credit: 1500, si: 40, uid: 1, items: [], seen: {}, build: R.emptyBuild(), wafers: {}, host: 'all', wish: null, love: {}, met: [], partner: 'matera', talked: {}, energy: 3, jobs: [], done: 0, best: 0, tier: 'F', paid: 0, farm: null, opened: 0, mute: false, intro: 0, bond: {}, said: {}, lounge: { at: 0, who: [], pat: {} }, wall: null, vol: { music: 0.5, voice: 1, sfx: 0.8 } });
 let S = fresh();
-try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.v === 1) { S = { ...fresh(), ...o }; S.build = { ...R.emptyBuild(), ...o.build }; S.vol = { ...fresh().vol, ...o.vol }; } } catch (_) { /* a new game */ }
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.v === 1) { S = { ...fresh(), ...o }; S.build = { ...R.emptyBuild(), ...o.build }; S.vol = { ...fresh().vol, ...o.vol };
+  // jobs and farms from before the raise get it too
+  if (!o.pay2) { for (const j of S.jobs) if (j.pay) j.pay = Math.round(j.pay * 0.2) * 10; if (S.farm) S.farm.rate = Math.round(150 + (S.farm.rate - 40) / 0.3); } } } catch (_) { /* a new game */ }
 let saveT = 0; const save = () => { clearTimeout(saveT); saveT = setTimeout(store, 200); };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) { /* private mode: this visit only */ } };
 addEventListener('pagehide', store);
@@ -120,9 +122,9 @@ async function power() {
     for (const c of codes) { led.textContent = c; await wait(170); } if (bad.length) { sfx.fail(); sfx.stop(); await wait(500); bench?.power(false); led.hidden = true; mood(S.partner, 'bad'); result(null, bad); return; }
     sfx.post(); const r = R.bench(b); await show(r); led.hidden = true; lastRun = r;
     const first = r.total > S.best, up = first && r.tier !== S.tier, sum = R.benchPay(r.total) * (first ? 2 : 1), same = JSON.stringify([...used()].sort()) + b.ocC + '/' + b.ocG;
-    const pay = S.lastRig === same ? 10 : sum; S.lastRig = same; S.credit += pay; S.energy = Math.min(5, S.energy + 1); if (first) { S.best = r.total; S.tier = r.tier; } if (up) S.credit += 500;
-    for (const who of new Set([b.board, b.cpu, b.cooler, b.psu, ...b.ram, ...b.gpu, ...b.disk, ...b.mods].map((x) => ownerOf(P(x))))) if (pay > 10) addLove(who, who === S.partner ? 4 : 2);
-    save(); coin(); mood(S.partner, r.neck.pct < 25 ? 'good' : 'bad'); result(r, notes, { pay, first, up }); bench?.power(false);
+    const again = S.lastRig === same, pay = again ? R.againPay(r.total) : sum; S.lastRig = same; S.credit += pay; S.energy = Math.min(5, S.energy + 1); if (first) { S.best = r.total; S.tier = r.tier; } if (up) S.credit += R.TIER_BONUS;
+    for (const who of new Set([b.board, b.cpu, b.cooler, b.psu, ...b.ram, ...b.gpu, ...b.disk, ...b.mods].map((x) => ownerOf(P(x))))) if (!again) addLove(who, who === S.partner ? 4 : 2);
+    save(); coin(); mood(S.partner, r.neck.pct < 25 ? 'good' : 'bad'); result(r, notes, { pay, first, up, again }); bench?.power(false);
   } finally { sfx.stop(); running = false; drawSide(); }
 }
 /* the run itself: the CPU fills in tiles, the card draws a scene at the frame rate it really reaches, the memory talks */
@@ -153,13 +155,13 @@ function result(r, notes, got = {}) {
     <div class="nums"><div><small>게임</small><b>${num(r.game)}</b></div><div><small>작업</small><b>${num(r.work)}</b></div><div><small>AI</small><b>${num(r.ai)}</b></div></div>
     <section><h3>해상도별 병목</h3>${Object.entries(r.res).map(([k, x]) => `<div class="neck"><b>${k}</b><div class="two"><i class="c${x.lim === 'cpu' ? ' lim' : ''}" style="width:${x.cpuFps / max * 100}%"></i><i class="g${x.lim === 'gpu' ? ' lim' : ''}" style="width:${x.gpuFps / max * 100}%"></i></div><span>${Math.round(x.fps)}fps</span></div>`).join('')}<p class="key"><i class="c"></i>CPU가 낼 수 있는 프레임 <i class="g"></i>그래픽이 낼 수 있는 프레임</p><p class="say">${esc(r.neck.text)}</p></section>
     <dl><dt>싱글 / 멀티</dt><dd>${num(r.st)} / ${num(r.mt)}</dd><dt>화면을 그린 것</dt><dd>${esc(r.from)}</dd><dt>올릴 수 있는 AI 모델</dt><dd>${r.model ? `${num(r.model)}B까지` : '없음'}</dd><dt>CPU 온도</dt><dd>${r.heat.temp}℃</dd><dt>전력</dt><dd>${num(r.power.total)}W / ${num(r.power.limit)}W</dd><dt>램</dt><dd>DDR${r.ram.ddr} ${num(r.ram.mts)}MT/s, ${r.ram.gb}GB</dd><dt>게임 불러오기</dt><dd>${r.disk.load < 10 ? r.disk.load.toFixed(1) : Math.round(r.disk.load)}초</dd>${r.disk.model ? `<dt>AI 모델 불러오기</dt><dd>${r.disk.model < 10 ? r.disk.model.toFixed(1) : num(r.disk.model)}초</dd>` : ''}<dt>저장 공간</dt><dd>${R.size(r.disk.tb)}</dd></dl>
-    ${notes.length ? `<ul class="hint">${notes.map((n) => `<li>${esc(n.text)}</li>`).join('')}</ul>` : ''}<p class="pay">${got.up ? '새 티어 보너스 500. ' : ''}${got.first ? '최고 기록이라 두 배. ' : got.pay === 10 ? '같은 구성이라 조금만. ' : ''}<b>크레딧 +${num(got.pay + (got.up ? 500 : 0))}</b></p>
+    ${notes.length ? `<ul class="hint">${notes.map((n) => `<li>${esc(n.text)}</li>`).join('')}</ul>` : ''}<p class="pay">${got.up ? `새 티어 보너스 ${num(R.TIER_BONUS)}. ` : ''}${got.first ? '최고 기록이라 두 배. ' : got.again ? '같은 구성이라 조금만. ' : ''}<b>크레딧 +${num(got.pay + (got.up ? R.TIER_BONUS : 0))}</b></p>
     <div class="row"><button class="big" data-close>확인</button><button class="alt" data-farm>렌더팜에 맡기기</button></div><p class="fine">벤치 점수는 공개된 결과를 바탕으로 한 어림값이에요.${[S.build.cpu, ...S.build.gpu, ...S.build.mods].some((x) => GUESSED_WATTS.includes(P(x).name)) ? ' 이 서버 GPU의 전력은 공개되지 않아 짐작한 값이에요.' : ''}</p></div>`, 'wide');
   if (got.first) sfx.rare(got.up ? 4 : 2); else sfx.pay();
 }
 /* the farm: this build's score goes on earning while you do something else, eight hours at most */
 const farmDue = () => (S.farm ? Math.floor(Math.min(8, (Date.now() - S.farm.at) / 3600e3) * S.farm.rate) : 0);
-function farm(set) { const n = farmDue(); if (n) { S.credit += n; toast(`렌더팜이 크레딧 ${num(n)}을 벌었어요.`); sfx.pay(); } if (set && lastRun) { S.farm = { rate: Math.round(40 + (lastRun.work + lastRun.ai) * 0.12), at: Date.now() }; if (!n) toast(`렌더팜에 맡겼어요. 시간당 ${S.farm.rate} 크레딧, 8시간까지 쌓여요.`); } else if (S.farm) S.farm.at = Date.now(); save(); coin(); }
+function farm(set) { const n = farmDue(); if (n) { S.credit += n; toast(`렌더팜이 크레딧 ${num(n)}을 벌었어요.`); sfx.pay(); } if (set && lastRun) { S.farm = { rate: R.farmRate(lastRun), at: Date.now() }; if (!n) toast(`렌더팜에 맡겼어요. 시간당 ${S.farm.rate} 크레딧, 8시간까지 쌓여요.`); } else if (S.farm) S.farm.at = Date.now(); save(); coin(); }
 
 /* ---------------------------------------------------------------- wafers */
 const hostKinds = (h) => (h === 'all' ? null : CAST[h].kinds.filter((k) => k !== 'carrier'));
@@ -192,7 +194,7 @@ const queue = []; function meet(k, x) {
 const nextPop = () => { if (!queue.length) return; const [k, html] = queue.shift(); pop(html, 'mini'); if (k) speak(k, CAST[k].join, 0.2); else sfx.rare(4); };
 
 /* ---------------------------------------------------------------- jobs */
-const JOB_WAIT = 180e3;   // an emptied place gets its next job three minutes later
+const JOB_WAIT = 90e3;   // an emptied place gets its next job a minute and a half later
 function fillJobs() { while (S.jobs.length < 3) S.jobs.push({ at: 0 }); S.jobs = S.jobs.map((j) => (j.kind || j.at > Date.now() ? j : R.makeJob(Math.max(S.best, 70), one(S.met)))); save(); }
 const emptyJob = (i) => { S.jobs[i] = { at: Date.now() + JOB_WAIT }; };
 setInterval(() => { if (page === 'jobs' && $('#pop').hidden && S.jobs.some((j) => !j.kind)) drawJobs(); }, 5000);
