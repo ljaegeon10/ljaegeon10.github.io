@@ -41,9 +41,9 @@ export function hero(P, q) {
   if (q.hand) hn = q.hand; if (q.far) hf = q.far; const br = m === 'idle' ? P.br : 0, up = cr + br;
   P.frame(f, a, 0, -20, 0, dy);
   const S = (v) => { P.seam = v; }, dk = C.coat[0], sh = -33 + up, hip = -20 + cr, wx = -8, wy = -29 + up, rr = 14.5, sp = (q.spin || 0);
-  // 별못에서 물레까지 가는 줄
+  // 못에서 윈치까지 가는 줄
   const HN = joint(1, sh + 2, hn[0], hn[1], 8, 8, 1);
-  // 1. 물레 (등보다 큰 바퀴)
+  // 1. 윈치 (등보다 큰 바퀴)
   S(-1); if (q.wheel !== false) { for (let i = 0; i < 10; i++) { const b = sp + i * TAU / 10; P.cap(wx + cos(b) * rr, wy + sin(b) * rr, wx + cos(b) * (rr + 1.2), wy + sin(b) * (rr + 1.2), 1.2, 1, C.iron[1]); }
   P.ell(wx, wy, rr, rr, C.iron[1], false, 9.4); P.ell(wx, wy, rr - 1, rr - 1, C.iron[2], false, 12.2); P.ell(wx, wy, 11.6, 11.6, C.quilt[0], false, 9.8);
   for (let i = 0; i < 5; i++) { const b = sp + i * TAU / 5; P.cap(wx, wy, wx + cos(b) * 10, wy + sin(b) * 10, 1.4, 1.1, C.iron[1]); P.line(wx + cos(b) * 3, wy + sin(b) * 3, wx + cos(b) * 9, wy + sin(b) * 9, C.iron[3]); }
@@ -70,7 +70,7 @@ export function hero(P, q) {
   const near = () => { S(dk); P.cap(1, sh + 2.5, HN[0], HN[1], 3, 2.4, C.coat[2]); P.cap(HN[0], HN[1], hx, hy, 2.4, 2.1, C.coat[1]); S(-1); P.line(1, sh + 1, HN[0] + 0.6, HN[1] - 0.6, C.coat[3], true); P.poly([-2.5, sh - 1, 3.6, sh - 1.6, 4.6, sh + 3, -2, sh + 3.4], C.iron[1]); P.line(-1.6, sh - 1, 3.4, sh - 1, C.iron[3], true); P.cap(hx, hy, hx, hy, 2.3, 2.3, C.line[0]); P.line(hx - 1, hy - 1, hx + 0.6, hy - 1, C.line[2], true); }, hx = HN[2], hy = HN[3];
   if (m === 'swing') near();
   S(dk); P.map(q.wheel === false ? HEAD0 : HEAD, q.wheel === false ? HP0 : q.blue ? HPB : HP, HX + 0.5, HY, 'eE'); S(-1);
-  // 8. 가까운 팔과 별못
+  // 8. 가까운 팔과 못
   if (typeof na === 'number') { const c = cos(na), s = sin(na), g = (u, v) => [hx + c * u - s * v, hy + s * u + c * v], L = q.L ?? 28; S(dk); P.poly([...g(-5, -1.4), ...g(L * 0.72, -1.2), ...g(L, 0), ...g(L * 0.72, 1.3), ...g(-5, 1.5)], C.iron[3]); S(-1); P.line(...g(-4, -0.6), ...g(L - 3, -0.4), C.iron[4], true); P.line(...g(-4, 1), ...g(L * 0.6, 1), C.iron[2], true); P.poly([...g(-7.4, -4), ...g(-5, -4), ...g(-5, 4), ...g(-7.4, 4)], C.iron[2]); P.line(...g(-6.6, -3.6), ...g(-6.6, 3.4), C.iron[4], true); P.cap(...g(4, 0), ...g(5.4, 0), 2, 2, C.line[1]); if (q.hot > 0.8) { P.e = 1; P.line(...g(L * 0.4, -0.4), ...g(L - 1, 0), em[2]); P.e = 0; } P.nail = [P.X(...g(-7, 0)), P.Y(...g(-7, 0)), P.X(...g(L, 0)), P.Y(...g(L, 0))]; }
   if (m !== 'swing') near();
   // 9. 편 왼손: 풀린 붕대가 손목에서 날린다
@@ -137,7 +137,7 @@ export function shade(P, q) {
   if (q.ember !== 0) { P.e = 1; const p = sin(t * 5 + (q.seed || 0)) > 0 ? 1 : 0; P.poly([bow, sh + 2, bow + 2.4, sh + 4.6, bow, sh + 8 + p, bow - 2.4, sh + 4.6], hc[0]); P.ell(bow, sh + 4.8, 1.3, 1.6, hc[1]); P.line(bow + 2, sh + 8, bow + 3, sh + 11, hc[0]); P.line(bow - 2, sh + 2, bow - 3, sh, hc[0]); P.e = 0; }
   P.heart = [P.X(bow, sh + 5) - P.ox, P.Y(bow, sh + 5) - P.oy]; return P;
 }
-/** 큰 그림자: 못을 박은 날의 지평. 물레와 여러 손. q: { t, open(0..1 팔을 벌림), hurt, arms, face, spin } */
+/** 큰 그림자: 못을 박은 날의 지평. 윈치와 여러 손. q: { t, open(0..1 팔을 벌림), hurt, arms, face, spin } */
 export function giant(P, q) {
   const t = q.t || 0, op = q.open ?? 0.6, n = q.arms ?? 6; P.frame(q.face || 1, 0, 0, 0, 0, round(sin(t * 1.2) * 1.5)); const hc = [0xff7a2a, 0xffd070, 0xfff2c0], wx = -12, wy = -84, r = 34, sp = q.spin || 0;
   for (let i = 0; i < 14; i++) { const b = sp + i * TAU / 14; P.cap(wx + cos(b) * r, wy + sin(b) * r, wx + cos(b) * (r + 4), wy + sin(b) * (r + 4), 2.6, 1.6, BK[1]); }

@@ -44,7 +44,7 @@ const ground = {
 const base = (stack, o) => stack.apply({ ...common, ...o });
 export const PLACES = {
   day: {
-    name: '늘낮', sub: '해가 지지 않는 사막', haze: { preset: 'day', color: 0xf6c884 },
+    name: '백야', sub: '해가 지지 않는 사막', haze: { preset: 'day', color: 0xf6c884 },
     env: (s) => base(s, { sky: { top: lin(0xc96f38), bottom: lin(0xfff0c4) }, ambient: { near: [0.38, 0.27, 0.23], far: [0.5, 0.36, 0.28] }, sun: { dir: [0.62, 0.78], color: [1, 0.82, 0.55], intensity: 1.6, face: 0.4, wrap: 0.6, cast: { floor: 0.34, floorFar: 0.5, dist: 60, casterDist: 26 } }, gi: { sky: [0.2, 0.14, 0.1], skyBelow: 0.2 }, rim: { plane: true, width: 2, color: [1, 0.85, 0.6], gain: 1.2 }, litClamp: 1.02 }),
     ramps: [R.NOON, R.SAND, R.GLASS],
     mk: () => [R.SAND, 4], haze2: 0xf0a070, sky(L) { const h = L.h, x = Math.round(L.w * (0.36 - 0.2 * U)), sy = Math.round(50 + 92 * U); K.sky(L, 'noon', { horizon: h * 0.8, sun: [x, sy, 0, 380], glow: 4, seed: 9 + V, curve: 0.9 - 0.2 * U }); if (V % 3 === 1) K.clouds(L, [0, h * 0.2, L.w, 60], [R.NOON[8], R.NOON[7], R.NOON[6], R.NOON[5]], { cell: [150, 9], cover: 0.3, sun: [0.6, -0.8], seed: V }); K.ring(L, L.w * (0.46 + 0.3 * H1(1, 2)), 520, L.w, 480, Math.PI * 1.04, Math.PI * 1.96, { width: 11, tones: [R.NOON[1], R.NOON[3], R.NOON[5], R.NOON[8]], segs: 36, gaps: 0.26, seed: 8 }); K.sun(L, x, sy, 44, [0xfff0c4, 0xfff6d8, 0xfffbe8, 0xfffdf4], 1); },
@@ -62,7 +62,7 @@ export const PLACES = {
     mid(L) { Wd.town(L, { x0: -20, x1: L.w, y: L.h + 6, seed: 63 + V, s: 1.1, w: [38, 74], h: (q) => 56 + 34 * Math.sin(q * 0.008 + 1) + 14 * Math.sin(q * 0.031), z: 0.72, ramp: R.CLAY, body: 5 }); },
   },
   night: {
-    name: '늘밤', sub: '소리도 얼어붙은 땅', haze: { color: 0x2c4068, from: 0.12, to: 0.5 },
+    name: '극야', sub: '소리도 얼어붙은 땅', haze: { color: 0x2c4068, from: 0.12, to: 0.5 },
     env: (s) => base(s, { sky: { top: lin(0x05060f), bottom: lin(0x3b4c74) }, ambient: { near: [0.17, 0.2, 0.34], far: [0.18, 0.22, 0.36] }, sun: { dir: [0.95, 0.3], color: [1, 0.62, 0.44], intensity: 0.8, face: 0.34, wrap: 0.5, cast: { floor: 0.36, floorFar: 0.5, dist: 60, casterDist: 26 } }, gi: { sky: [0.05, 0.07, 0.13], skyBelow: 0.1 }, rim: { plane: true, width: 2, color: [1, 0.66, 0.5], gain: 1.2 }, litClamp: 0.95 }),
     ramps: [R.NIGHT, R.ICE],
     mk: () => [R.ICE, 6], haze2: 0x3c3a78, star: (L) => [Math.round(L.w * 0.8), 34],
@@ -88,7 +88,7 @@ const cog = (cx, cy, r, n, a = 0) => K.shapeFn(Math.round(cx - r - 8), Math.roun
 const wheel = (L, cx, cy, r, n, ramp, body, o) => put(L, cog(cx, cy, r, n, o.a || 0), K.formBevel(cog(cx, cy, r, n, o.a || 0), { width: Math.max(2, r * 0.06) }), ramp, body, (F) => { const d = Math.hypot(F.x - cx, F.y - cy); return Math.abs(d - r * 0.88) < 1 ? -1 : d < r * 0.3 && d > r * 0.24 ? 1 : 0; }, o);
 Object.assign(PLACES, {
   glass: {
-    name: '유리골', sub: '한낮에 녹아 흐른 골짜기', haze: { color: 0xf2a878, from: 0.14, to: 0.5 },
+    name: '유리 협곡', sub: '한낮에 녹아 흐른 골짜기', haze: { color: 0xf2a878, from: 0.14, to: 0.5 },
     env: (s) => base(s, { sky: { top: lin(0x8a4a6a), bottom: lin(0xffdfa8) }, ambient: { near: [0.34, 0.23, 0.29], far: [0.42, 0.28, 0.3] }, sun: { dir: [0.8, 0.6], color: [1, 0.72, 0.5], intensity: 1.6, face: 0.42, wrap: 0.7, cast: { floor: 0.38, floorFar: 0.5, dist: 60, casterDist: 26 } }, gi: { sky: [0.16, 0.1, 0.12], skyBelow: 0.16 }, rim: { plane: true, width: 2, color: [1, 0.82, 0.62], gain: 1.4 }, litClamp: 1 }),
     ramps: [R.DUSK, R.VIOLET, R.GLASS, R.NOON],
     mk: () => [R.VIOLET, 4], haze2: 0xe07848, sky(L) { const h = L.h, x = Math.round(L.w * 0.3), y = Math.round(h * (0.34 + 0.24 * U)); K.sky(L, 'glow', { horizon: h * 0.82, sun: [x, y, 0, 360], glow: 4, seed: 15, curve: 1 }); K.ring(L, L.w * 0.58, 470, L.w * 0.95, 436, Math.PI * 1.06, Math.PI * 1.95, { width: 11, tones: [R.GLOW[2], R.GLOW[4], R.GLOW[7], R.GLOW[9]], segs: 34, gaps: 0.26, seed: 8 }); K.sun(L, x, y, 42, [0xffe6b4, 0xffefc8, 0xfff6dc, 0xfffcf0], 1); },
@@ -97,7 +97,7 @@ Object.assign(PLACES, {
     mid(L) { for (let i = 0; i * 230 < L.w; i++) { Wd.melted(L, i * 230 + 80 * H1(i, 27), L.h, 66 + 40 * H1(i, 28), 70 + 90 * H1(i, 26), { z: 0.73, body: 4, seed: i + 163, s: 1.4, ramp: R.VIOLET }); } Wd.crags(L, { x0: -30, x1: L.w, y: L.h, w: [60, 130], h: 44, seed: 37 + V, z: 0.72, body: 4, ramp: R.VIOLET }); },
   },
   gear: {
-    name: '톱니 아래', sub: '도시를 돌리던 커다란 기계', haze: { color: 0x5c2c40, from: 0.12, to: 0.46 },
+    name: '지하 기관실', sub: '도시를 돌리던 커다란 기계', haze: { color: 0x5c2c40, from: 0.12, to: 0.46 },
     env: (s) => base(s, { sky: { top: lin(0x1a0c18), bottom: lin(0xa8482e) }, ambient: { near: [0.25, 0.17, 0.2], far: [0.3, 0.19, 0.2] }, sun: { dir: [0.5, 0.86], color: [1, 0.55, 0.28], intensity: 1.1, face: 0.36, wrap: 0.7, cast: { floor: 0.36, floorFar: 0.5, dist: 60, casterDist: 26 } }, gi: { sky: [0.1, 0.05, 0.05], skyBelow: 0.2 }, rim: { plane: true, width: 2, color: [1, 0.56, 0.26], gain: 1.3 }, litClamp: 0.95 }),
     ramps: [R.RUST, R.CLAY, R.DUSK], haze2: 0xb24a26,
     sky(L) { const { w, h } = L; L.brush({ z: 1, occ: 0, emis: 0, nx: 0, ny: 0, mat: { unlit: true } }); K.skyGradient(L, 0, 0, w, h, R.FURN, { seam: 5, warp: 7, curve: 2.1 - 1.2 * U, seed: 4 + V }); for (let i = 0; i < 7; i++) { const x = Math.round(w * (0.06 + 0.15 * i)), q = 10 + Math.round(12 * H1(i, 3)); for (let y = 0; y < h * 0.8; y++) { const t = y / h, c = R.FURN[Math.min(R.FURN.length - 1, 3 + Math.floor(t * 6))]; if ((y + i) % 2) L.rect(x + Math.round(y * 0.3), y, q, 1, c); } } },
@@ -108,7 +108,7 @@ Object.assign(PLACES, {
     mid(L) { const kind = V % 4; if (kind === 0) for (let i = 0; i * 1100 < L.w; i++) wheel(L, i * 1100 + 300 + 200 * H1(i, 46), L.h - 20, 190, 34, R.RUST, 2, { z: 0.727, a: H1(i, 47) }); else for (let i = 0; i * 560 < L.w + 200; i++) if (kind === 2 || H1(i, 48) > 0.45) wheel(L, i * 560 + 190, L.h - 30 - 60 * H1(i, 23), 90 + 34 * H1(i, 24), 26, R.RUST, 2, { z: 0.725, a: H1(i, 25) }); for (let i = 0; i * 330 < L.w; i++) { const y = 26 + Math.round(40 * H1(i, 33)), x = i * 330 + 40; put(L, K.shapeRect(x, y, 250, 12), K.formSweep ? K.formPlane({ pitch: 20 }) : null, R.CLAY, 3, (F) => ((F.x - x) % 50 < 5 ? 1 : (F.x - x) % 50 < 7 ? -2 : F.y - y < 3 ? 1 : 0), { z: 0.73 }); Wd.cable(L, x + 40, y + 12, x + 200, y + 12, 34, R.IRON[1], 0.728); } },
   },
   nail: {
-    name: '축못', sub: '행성을 멈춘 못의 안쪽', haze: { color: 0x55264c, from: 0.14, to: 0.5 },
+    name: '폴라리스', sub: '행성을 멈춘 못의 안쪽', haze: { color: 0x55264c, from: 0.14, to: 0.5 },
     env: (s) => base(s, { sky: { top: lin(0x05060f), bottom: lin(0x4a2a58) }, ambient: { near: [0.23, 0.2, 0.33], far: [0.25, 0.21, 0.34] }, sun: { dir: [0.4, 0.9], color: [0.8, 0.72, 1], intensity: 1, face: 0.38, wrap: 0.6, cast: { floor: 0.36, floorFar: 0.5, dist: 60, casterDist: 26 } }, gi: { sky: [0.06, 0.06, 0.13], skyBelow: 0.1 }, rim: { plane: true, width: 2, color: [0.8, 0.72, 1], gain: 1.2 }, litClamp: 0.95 }),
     ramps: [R.NAIL, R.NIGHT, R.SPACE], haze2: 0x34407c,
     sky(L) { const { w, h } = L; K.sky(L, 'space', { horizon: h * 0.98, stars: 60, starsTo: h * 0.95, seed: 32, curve: 1.2 }); L.brush({ z: 1, occ: 0, emis: 0, mat: { unlit: true } }); for (let i = 0; i < 160; i++) { const a = H1(i, 5) * 6.28, d = 20 + 300 * H1(i, 6), n = Math.round(d * 0.24); for (let k = 0; k < n; k++) { const q = a + k / d, x = Math.round(w * 0.5 + Math.cos(q) * d), y = Math.round(h * 0.2 + Math.sin(q) * d); if (y >= 0 && y < h && x >= 0 && x < w) L.put(x, y, k > n * 0.8 ? 0xb8b4cc : 0x4c4468); } } },

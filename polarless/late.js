@@ -1,4 +1,4 @@
-// 늦은 나: 축못 안에서는 그림자가 발에서 떨어져, 네 초 뒤에서 내가 한 일을 그대로 되풀이한다.
+// 늦은 나: 폴라리스 안에서는 그림자가 발에서 떨어져, 네 초 뒤에서 내가 한 일을 그대로 되풀이한다.
 // 밟았던 판을 다시 밟고, 돌렸던 톱니를 다시 돌리고, 쳤던 종을 다시 치고, 지나간 자리의 그림자를 벤다
 import * as M from './art/people.js';
 const LATE = 4, STEP = 3, F = 13, MODE = ['idle', 'run', 'jump', 'fall', 'swing', 'slash', 'throw', 'kneel'], TAU = Math.PI * 2;

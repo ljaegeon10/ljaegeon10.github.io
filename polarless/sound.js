@@ -1,4 +1,4 @@
-// 소리: 배경음과 효과음은 CC0 파일(snd/, 출처는 snd/CREDITS.txt), 물레 소리와 바람은 그 자리에서 합성한다
+// 소리: 배경음과 효과음은 CC0 파일(snd/, 출처는 snd/CREDITS.txt), 윈치 소리와 바람은 그 자리에서 합성한다
 export const LOOP = { title: 114.0842, day: 179.5, glass: 165.63, dusk: 192.544, gear: 80.4, night: 142.6208, nail: 124.6353, boss: 80.5, chase: 77.2261, noon: 72.4, bike: 68.9714, last: 53.7333, dawn: 94.313, self: 77.8194 };
 /* 곡마다 잰 크기로 맞춘 값: 달리는 곡 -24dB 안팎, 보스와 쫓김은 조금 크게, 결말은 가장 크게 (_dev/mix.js) */
 const LV = { title: 1.33, day: 1.52, glass: 1.21, dusk: 1.24, gear: 1.33, night: 1.53, nail: 1.39, boss: 1.6, chase: 1.63, noon: 1.21, bike: 1.51, last: 1.68, dawn: 1.8, self: 1.46 };

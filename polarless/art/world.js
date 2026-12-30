@@ -1,4 +1,4 @@
-// 세상: 도시의 집, 돛, 축못, 유리 사막, 언 바다
+// 세상: 도시의 집, 돛, 폴라리스, 유리 사막, 언 바다
 import * as K from './kit.js';
 const { R, put, cyl, hash1, hash2, clamp, shapeRect, shapePoly, shapeEdge, shapeOp, shapeEllipse, shapeCurve, shapeProfile, shapeFn, shapeBar, formFlat, formPlane, formRound, formRelief, formBevel, formRidged, formFacet, patternOf, paintSurface, OCC_CAST, Z, bakeOcclusion } = K;
 
@@ -27,7 +27,7 @@ export function town(L, o) {
   const { x0, x1, y, seed } = o, s = o.s ?? 1; let x = x0, i = 0;
   while (x < x1) { const w = Math.round((o.w[0] + (o.w[1] - o.w[0]) * hash1(i, seed)) * s), hh = o.h(x + w / 2), h = Math.round(hh * (0.62 + 0.6 * hash1(i, seed + 1))); if (h > 6) house(L, x, y, w, h, { ...o, seed: seed + i * 13, z: o.z - (hash1(i, seed + 2)) * 0.02 }); x += Math.round(w * (0.72 + 0.4 * hash1(i, seed + 3))); i++; }
 }
-/** 축못: 행성에 박힌 못. 납작한 머리가 하늘에 있고, 끝은 땅속 깊이 */
+/** 폴라리스: 행성에 박힌 못. 납작한 머리가 하늘에 있고, 끝은 땅속 깊이 */
 export function spike(L, cx, top, foot, w, o = {}) {
   const z = o.z, ramp = o.ramp ?? R.NAIL, b = o.body ?? 4, d = o.detail ?? 0.7, h = foot - top, hw = Math.round(w * 2.9), hh = Math.max(4, Math.round(w * 0.42)), seed = o.seed ?? 3, seg = Math.round(w * 0.95);
   const rust = (F) => { const k = Math.floor(F.v / seg), q = F.v % seg, g = Math.floor(F.u / Math.max(3, Math.round(w * 0.16))), dr = hash2(g, 5, seed); if (q < 2) return -2; if (q < 3) return 1; if (F.v < h * 0.32 * dr) return -1; return hash2(k, g, seed) < 0.16 ? -1 : hash2(k, g, seed + 4) > 0.93 ? 1 : 0; };
@@ -38,7 +38,7 @@ export function spike(L, cx, top, foot, w, o = {}) {
   put(L, shapeEdge(shapeProfile(cx, top, hh, (t) => hw * 0.5 * (t < 0.2 ? 0.94 + t * 0.3 : 1)), { kind: 'chip', amp: 2, cell: 9, seed: seed + 1, share: 0.4 }), cyl(cx - hw / 2, top, hw, hh, [0.95, -0.7]), ramp, b + 1, (F) => (F.v > hh * 0.7 ? -2 : F.v < 2 ? 1 : hash1(Math.floor(F.u / 7), seed) < 0.3 ? -1 : 0), { z: z - 0.002, detail: d, light: o.light });
   for (let i = 0; i < 4; i++) { const x = cx - hw * 0.42 + hw * 0.27 * i; L.brush({ z: z - 0.0025, occ: 0, emis: 0, nx: 0, ny: 0 }); L.rect(Math.round(x), top + 1, Math.round(w * 0.22), 2, ramp[b - 1]); }
 }
-/** 팽팽한 쇠줄: 고리에서 축못으로 */
+/** 팽팽한 쇠줄: 고리에서 폴라리스로 */
 export function cable(L, x0, y0, x1, y1, sag, c, z) { L.brush({ z, occ: 0, emis: 0, nx: 0, ny: -0.5 }); let py = null; const n = Math.abs(x1 - x0), d = Math.sign(x1 - x0); for (let i = 0; i <= n; i++) { const t = i / n, y = Math.round(y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag); L.rect(x0 + i * d, py === null ? y : Math.min(y, py + 1), 1, py === null ? 1 : Math.max(1, Math.abs(y - py)), c); py = y; } }
 
 /** 유리 사막의 언덕 한 줄: 촛농처럼 녹은 집이 박혀 있다 */

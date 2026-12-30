@@ -197,13 +197,13 @@ const GAMES = [
   {
     id: 'polarless', title: '폴라리스', color: '255, 140, 46', icon: 'art/polarless-icon.png',
     url: 'https://ljaegeon10.github.io/polarless/', kicker: '액션 플랫포머',
-    tagline: '해가 12년째 지지 않는 행성에서, 못장이 온지평이 자기가 박은 못을 뽑으러 갑니다.',
-    about: ['하늘에 별못을 박고 줄을 감아 돌다가, 놓는 순간 날아가며 그림자를 벱니다. 물레가 파랗게 달아올랐을 때 놓으면 방패도, 금 간 벽도 뚫습니다.',
+    tagline: '해가 12년째 지지 않는 행성에서, 항성 기술자 온지평이 자기가 박은 못을 뽑으러 갑니다.',
+    about: ['하늘에 못을 박고 줄을 감아 돌다가, 놓는 순간 날아가며 그림자를 벱니다. 윈치가 파랗게 달아올랐을 때 놓으면 방패도, 금 간 벽도 뚫습니다.',
       '여섯 장, 67단계입니다. 톱니를 돌려 문을 열고, 종을 치고, 달려오는 밤을 피해 달립니다. 길에서 만나는 정오가 곧게 날기, 세상 늦추기, 그림자 두고 가기를 하나씩 알려 줍니다.',
       '파랗게 놓을 때마다 딸의 자장가가 한 음씩 이어지고 하늘에 별이 하나씩 켜집니다. 여섯이 모이면 그림자들이 잠듭니다. 일곱째 별 자리는 끝까지 비어 있습니다.',
       '다시 간 단계에서는 가장 빨랐던 내 길이 그림자로 함께 달리고, 끝을 보면 처음부터 끝까지 시간을 재는 ‘한숨에’가 열립니다.',
       '그림은 모두 픽셀로 그때그때 그리고, 빛도 실시간으로 비춥니다. 진행과 이름표는 이 기기에 저장됩니다.'],
-    keys: [['달리기, 뛰기', 'A D / Space'], ['별못 박고 돌기', '왼쪽 단추 꾹 / 화면 꾹'], ['날아가며 베기', '손 떼기'], ['당겨 베기', '그림자를 겨누고 누르기'], ['곧게 날기', '오른쪽 단추 / E'], ['세상 늦추기', 'Shift'], ['그림자 두기', 'Q'], ['메뉴', 'Esc']],
+    keys: [['달리기, 뛰기', 'A D / Space'], ['못 박고 돌기', '왼쪽 단추 꾹 / 화면 꾹'], ['날아가며 베기', '손 떼기'], ['당겨 베기', '그림자를 겨누고 누르기'], ['곧게 날기', '오른쪽 단추 / E'], ['세상 늦추기', 'Shift'], ['그림자 두기', 'Q'], ['메뉴', 'Esc']],
     tags: ['PC', '휴대폰', '마우스', '터치', '게임패드', '이야기', '67단계', '이어하기'],
   },
   {
@@ -353,7 +353,7 @@ function artFor(g) {
   if (g.id === 'diorama') return '<div class="art art-diorama" role="img" aria-label="바다 위 복셀 섬"></div>';
   if (g.id === 'haremware') return '<div class="art art-haremware" role="img" aria-label="조립한 PC와 서버 GPU 네 개 뒤에 모인 동료들"></div>';
   if (g.id === 'afterschool') return '<div class="art art-afterschool" role="img" aria-label="해 질 녘 복셀 섬의 종탑 앞에 선 다섯 클래스"></div>';
-  if (g.id === 'polarless') return '<div class="art art-polarless" role="img" aria-label="여섯 별이 이어진 저녁 하늘 아래, 옥상에 선 물레를 멘 못장이"></div>';
+  if (g.id === 'polarless') return '<div class="art art-polarless" role="img" aria-label="여섯 별이 이어진 저녁 하늘 아래, 옥상에 선 윈치를 멘 항성 기술자"></div>';
   if (g.id === 'fishing') return '<div class="art art-fishing" role="img" aria-label="작은 섬의 부두에서 낚시하는 사람"></div>';
   return '<div class="art art-well"><div class="bricks"></div><div class="shaft"></div><div class="eye"></div><div class="hero-sprite"></div></div>';
 }
