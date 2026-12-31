@@ -61,7 +61,7 @@ const ENV = (o = {}) => ({ bloom: { threshold: .95, intensity: .7, radius: 9, ha
 export const SHOTS = {
   /* ---------- 1장: 지지 않는 해. 모래 능선을 혼자 걸어간다 */
   c_day: {
-    T: 9.6, pan: [150, .52], c0: [0, 1], c1: [1, 0], pre: '12년 뒤',
+    T: 9.6, pan: [150, .52], c0: [0, 1], c1: [1, 0], pre: '4,383일째',
     tones: [0xfffdf0, 0xfff3cc, 0xffe4a4, 0xffcf7c, 0xffb45e, 0xf6964a, 0xe27a42, 0xc05c3c, 0x94433a],
     sky(p, S) {
       const T = this.tones, [sx, sy] = at(S, 'sky', .6, .5), R = S.vh * .37; p.fill((x, y) => { const d = hypot((x - sx) / 1.35, y - sy) / S.vh; return tone(T, .2 + .8 * (1 - Math.exp(-max(0, d - .3) * 1.7)) + (fbm(y / 26 + x / 900, 4) - .5) * .1, x, y); });
