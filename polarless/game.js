@@ -10,6 +10,7 @@ import { Puppet, mix } from './art/puppet.js';
 import * as M from './art/people.js';
 import { Snd, PHRASE } from './sound.js';
 import { PAL } from './art/palette.js';
+import { FIRE, warm } from './art/fire.js';
 import { TAGS as WHO } from './names.js';
 import { lateBegin, lateTick, drawLate } from './late.js';
 import { bossAgain, bossIn, stepBoss, drawBoss, bossWords, bossHead } from './bosses.js';
@@ -126,7 +127,7 @@ export class Polaris {
   lived() { return Object.keys(this.save.tags).filter((k) => WHO[this.nameOf(k)]?.[2].endsWith('살았다')).length; }
   nameOf(key) { return STAGES[+key.split(':')[0]]?.name; }
   async init() {
-    for (const id in PLACES) K.registerPalette('p_' + id, PAL[id] ? K.buildPalette({ colors: PAL[id] }) : K.buildPalette({ ramps: [...PLACES[id].ramps, ...COMMON] })); K.registerPalette('p_ttl', PAL.ttl ? K.buildPalette({ colors: PAL.ttl }) : K.buildPalette({ ramps: [...TTL.ramps, ...COMMON] }));
+    for (const id in PLACES) K.registerPalette('p_' + id, PAL[id] ? K.buildPalette({ colors: id === 'port' || id === 'gear' || id === 'dusk' ? [...new Set([...PAL[id], ...FIRE])] : PAL[id] }) : K.buildPalette({ ramps: [...PLACES[id].ramps, ...COMMON] })); K.registerPalette('p_ttl', PAL.ttl ? K.buildPalette({ colors: PAL.ttl }) : K.buildPalette({ ramps: [...TTL.ramps, ...COMMON] }));
     this.st = { back: makeStyle({ z: 0.43, occ: 0, emis: 0, outline: null, shade: 'flat' }), front: makeStyle({ z: 0.395, occ: 0, emis: 0, outline: null, shade: 'flat' }) };
     await this.make(); pointer(this); watchFull(this); document.addEventListener('visibilitychange', () => this.app.renderer.noteHidden()); new ResizeObserver(() => this.fit()).observe(this.host); this.input(); this.app.start(); this.title(); this.fit();
   }
@@ -144,7 +145,7 @@ export class Polaris {
   off() { const q = this.plan(); return q.W !== this.W || q.H !== this.H; }
   remake() { return this.mk ??= (async () => { const t = this.sc === 'title'; this.app.stop(); this.app.renderer.dispose(); await this.make(); if (t) this.pose(); this.app.start(); })().finally(() => { this.mk = null; }); }
   front() { return this.save.done ? FIELD() : TITLE(this.W, this.H, this.por); }
-  bake(S) { this.dayN?.remove(); this.dayN = null; if (this.q) { this.q = null; this.old = 0; this.host.classList.remove('pro', 'still'); this.corner.firstChild.textContent = '메뉴'; } this.S = S; this.cv.style.transform = S.flip ? 'scaleY(-1)' : ''; this.id = S.place; this.B = bakePlace(S, [this.W, this.H]); this.D = this.B.D; this.B.env.palette = 'p_' + this.id; this.app.setLayers(this.B.layers); this.app.renderer.setEnvironment(this.B.env); this.parts.length = this.fx2.length = this.balls.length = this.en.length = 0; this.objs = S.objs; this.solids = S.solids; this.link = {}; this.perm = {}; this.noon = this.bye = this.boss = null; if (this.sg > 5) this.sg = 0; this.songE.classList.remove('big'); this.songE.lastChild?.classList.remove('on'); this.showSong(); this.shd = null; this.chx = -1e9; }
+  bake(S) { warm(S); this.dayN?.remove(); this.dayN = null; if (this.q) { this.q = null; this.old = 0; this.host.classList.remove('pro', 'still'); this.corner.firstChild.textContent = '메뉴'; } this.S = S; this.cv.style.transform = S.flip ? 'scaleY(-1)' : ''; this.id = S.place; this.B = bakePlace(S, [this.W, this.H]); this.D = this.B.D; this.B.env.palette = 'p_' + this.id; this.app.setLayers(this.B.layers); this.app.renderer.setEnvironment(this.B.env); this.parts.length = this.fx2.length = this.balls.length = this.en.length = 0; this.objs = S.objs; this.solids = S.solids; this.link = {}; this.perm = {}; this.noon = this.bye = this.boss = null; if (this.sg > 5) this.sg = 0; this.songE.classList.remove('big'); this.songE.lastChild?.classList.remove('on'); this.showSong(); this.shd = null; this.chx = -1e9; }
   load(raw = take()) { this.save = migrate(raw); this.stat = this.save.stat = { ...ZERO, ...this.save.stat }; this.save.set = { m: 1, s: 1, shake: !this.calm, echo: true, ...this.save.set }; { const s = this.save.set; if (s.lv === undefined) s.lv = s.easy ? 0 : 1; delete s.easy; } this.dev = /[?&]dev\b/.test(location.search); }
   /** 다른 저장으로 갈아 끼운다: 로그인, 로그아웃, 다른 기기에서 더 나아갔을 때 */
   adopt(raw) { this.load(raw); this.apply(); }

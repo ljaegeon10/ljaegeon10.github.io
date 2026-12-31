@@ -1,19 +1,18 @@
-// 처음 화면: 별이 돌던 하늘이 못 하나에 박혀 멈춰 있고, 그 끝에 묶인 줄을 한 사람이 붙들고 있다. 못은 제목의 한 획이다
+// 처음 화면: 하늘이 별 하나를 두고 돌다가 멈춰 있고, 그 별에 묶인 줄을 한 사람이 붙들고 있다. 팽팽한 줄이 제목을 가른다
 import * as K from './kit.js';
 import * as Wd from './world.js';
 import { Puppet, joint, mix } from './puppet.js';
 import { C } from './people.js';
+import { WORD } from './logo.js';
 const { R, Z, put, lin, hash1, clamp } = K, TAU = Math.PI * 2, rnd = Math.round, { sin, cos } = Math;
 
-/* ---------- 제목 글자. 게임과 같은 크기의 점으로 그린다 */
-const bar = (x0, x1, y0, y1) => [[x0, y0], [x1, y0], [x1 - 3, y1], [x0, y1]], box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-const RIEUL = (x) => [bar(x, x + 31, 5, 11), box(x + 25, 5, x + 31, 33), box(x, 27, x + 31, 33), box(x, 27, x + 6, 55), bar(x, x + 34, 49, 55)];
-const POL = [bar(2, 45, 0, 6), box(11, 6, 17, 13), box(29, 6, 35, 13), bar(0, 48, 13, 19), box(20, 23, 26, 29), bar(-3, 51, 29, 35), box(3, 39, 43, 44), box(38, 39, 43, 51), box(3, 47, 43, 51), box(3, 47, 8, 59), bar(3, 46, 54, 59)];
-const LA = [...RIEUL(60), box(100, 0, 106, 59), bar(106, 117, 26, 32)], RI = RIEUL(127), SEU = [[[212, 1], [219, 1], [219, 12], [198, 42], [189, 42], [212, 10]], [[215, 16], [219, 9], [242, 42], [233, 42]], bar(187, 245, 49, 55)];
-/** 글자 상자와, 못이 서는 자리(글자 상자 안에서). pin = 못 끝 */
-export const LOGO = { w: 252, h: 104, x: 4, y: 30, nail: 171, pin: 74 };
-/** 화면 크기마다 놓는 자리: 글자의 왼쪽 위, 못 끝, 사람의 발, 지붕, 메뉴 */
-export const LAY = (W, H, por) => { const g = H - (por ? 40 : 30), x = por ? rnd((W - LOGO.w) / 2) : Math.min(rnd(W * .452), W - LOGO.w - 6), y = por ? 34 : Math.max(2, rnd(H * .235) - LOGO.y), fx = por ? rnd(W * .34) : rnd(W * .23); const pin = [x + LOGO.x + LOGO.nail, y + LOGO.y + LOGO.pin], sr = Math.max(58, rnd(H * .25)), mx = por ? x + LOGO.x : Math.max(x + LOGO.x, fx + sr + 14), rope = g - 84 + (pin[1] - g + 84) * (mx - fx - 22) / (pin[0] - fx - 22); return { x, y, pin, fx, g, sx: fx - 6, sy: rnd(g - H * .16), sr, edge: fx + (por ? 66 : 62), mx, my: rnd(por ? pin[1] + 12 : Math.max(pin[1] + 12, rope + 9)) }; };
+/** 화면 크기마다 놓는 자리: 줄이 묶인 별(pin), 제목의 한가운데(tx, ty)와 크기(k), 줄의 기울기(m), 사람의 발, 지붕, 메뉴 */
+export const LAY = (W, H, por) => {
+  const g = H - (por ? 40 : 30), fx = por ? rnd(W * .34) : rnd(W * .23), sr = Math.max(58, rnd(H * .25)), hx = fx + 22, hy = g - 84, L = WORD.x1 - WORD.x0, T = WORD.y1 - WORD.y0;
+  if (por) { const k = Math.min(1, (W - 28) / L), pin = [rnd(W * .86), rnd(30 + T * k + 26)]; return { pin, fx, g, sx: fx - 6, sy: rnd(g - H * .16), sr, edge: fx + 66, k, m: .3, tx: rnd(W / 2), ty: rnd(18 + T * k / 2), mx: rnd((W - L * k) / 2), my: pin[1] + 12 }; }
+  const x0 = Math.min(rnd(W * .45), W - 262), k = clamp((W - 30 - x0) / L, .6, 1), px = Math.min(W - 16, rnd(x0 + L * k + 12)), py = Math.max(24, rnd(hy - .335 * (px - hx))), m = (hy - py) / (px - hx), tx = rnd(x0 + L * k / 2), ty = Math.max(rnd(T * k / 2) + 6, rnd(hy - (tx - hx) * m)), mx = Math.max(x0 + 4, fx + sr + 14);
+  return { pin: [px, py], fx, g, sx: fx - 6, sy: rnd(g - H * .16), sr, edge: fx + 62, k, m, tx, ty, mx, my: rnd(ty + T * k / 2 + 12) };
+};
 /** 화면 한 장 크기의 장면. 카메라는 움직이지 않는다 */
 export const TITLE = (W, H, por) => { const q = LAY(W, H, por); return { place: 'dusk', ttl: 1, por, W, H, base: q.g, start: q.fx, foes: [], objs: [], solids: [[-60, q.edge, q.g, 0]] }; };
 
@@ -41,7 +40,7 @@ let TR = null; const SPAN = .5;
 function trails(W, H, por, off) {
   const key = [W, H, por, rnd(off * 1200)].join(); if (TR?.key === key) return TR.runs; const q = LAY(W, H, por), [px, py] = q.pin, F = field(W, H, por), runs = [], far = Math.max(Math.hypot(px, py), Math.hypot(px, H - py), Math.hypot(W - px, H - py)); let id = 0;
   for (let R0 = 11; R0 < far; R0 += (R0 < 150 ? 2.6 : R0 < 230 ? 4 : 7) * (.7 + .8 * hash1(id, 1))) { const n = 1 + Math.floor(Math.min(1.3, R0 / 110) + hash1(id, 9)); for (let k = 0; k < n; k++) { id++; const a0 = (k + hash1(id, 2) * .9) / n * TAU + off, sp = SPAN * (.72 + .5 * hash1(id, 4)), br = hash1(id, 5), m = Math.ceil(R0 * sp); let lx = 1e9, ly = 0, run = null;
-    for (let i = 0; i <= m; i++) { const a = a0 - sp * i / m, x = rnd(px + cos(a) * R0), y = rnd(py + sin(a) * R0); if (x === lx && y === ly) continue; lx = x; ly = y; if (x < 0 || y < 0 || x >= W || y >= H) { run = null; continue; } const t = F(x, y), u = 1 - i / m, box = x > q.mx - 8 && x < q.mx + 250 && y > q.y + LOGO.y - 6 && y < py - 2 ? .5 : x > q.mx - 8 && x < q.mx + 150 && y > py && y < q.g ? .6 : 0; if (t < .16 || Math.hypot(x - q.sx, y - q.sy) < q.sr + 4) { run = null; continue; } const lv = br * .75 + u * .5 - box - (t < .5 ? .25 : 0) + (R0 < 150 ? .12 : 0), c = t > .52 ? (lv > .8 ? 0xc8dcea : lv > .42 ? 0x7f96b4 : lv > .12 ? 0x4c6086 : 0x2e3d62) : t > .34 ? (lv > .7 ? 0xf6d2b4 : lv > .3 ? 0xd08a78 : 0x9a5a62) : lv > .3 ? 0xffe3a6 : 0xffb868; if (run && run[1] === y && run[3] === c && x === run[0] + run[2]) run[2]++; else if (run && run[1] === y && run[3] === c && x === run[0] - 1) { run[0]--; run[2]++; } else runs.push(run = [x, y, 1, c]); if (i === 0 && br > (t < .5 ? .85 : .5) && !box) runs.push([x - 1, y, 3, 0xf2f8ff], [x, y - 1, 1, 0xf2f8ff], [x, y + 1, 1, 0xf2f8ff]); } } }
+    for (let i = 0; i <= m; i++) { const a = a0 - sp * i / m, x = rnd(px + cos(a) * R0), y = rnd(py + sin(a) * R0); if (x === lx && y === ly) continue; lx = x; ly = y; if (x < 0 || y < 0 || x >= W || y >= H) { run = null; continue; } const t = F(x, y), u = 1 - i / m, box = Math.abs(x - q.tx) < 170 * q.k && Math.abs(y - q.ty) < 52 * q.k ? .45 : x > q.mx - 8 && x < q.mx + 170 && y > q.my - 8 && y < q.g ? .6 : 0; if (t < .16 || Math.hypot(x - q.sx, y - q.sy) < q.sr + 4) { run = null; continue; } const lv = br * .75 + u * .5 - box - (t < .5 ? .25 : 0) + (R0 < 150 ? .12 : 0), c = t > .52 ? (lv > .8 ? 0xc8dcea : lv > .42 ? 0x7f96b4 : lv > .12 ? 0x4c6086 : 0x2e3d62) : t > .34 ? (lv > .7 ? 0xf6d2b4 : lv > .3 ? 0xd08a78 : 0x9a5a62) : lv > .3 ? 0xffe3a6 : 0xffb868; if (run && run[1] === y && run[3] === c && x === run[0] + run[2]) run[2]++; else if (run && run[1] === y && run[3] === c && x === run[0] - 1) { run[0]--; run[2]++; } else runs.push(run = [x, y, 1, c]); if (i === 0 && br > (t < .5 ? .85 : .5) && !box) runs.push([x - 1, y, 3, 0xf2f8ff], [x, y - 1, 1, 0xf2f8ff], [x, y + 1, 1, 0xf2f8ff]); } } }
   TR = { key, runs }; return runs;
 }
 
@@ -104,27 +103,19 @@ function holder(q) {
   { const { w, h, c, em } = P, s = c.slice(); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const k = y * w + x; if (s[k] < 0 || em[k]) continue; const l1 = s[k - 1] < 0, l2 = s[k - 2] < 0, u = s[k - w] < 0, r1 = s[k + 1] < 0; if (l1) c[k] = mix(c[k], 0xffc878, .92); else if (l2) c[k] = mix(c[k], 0xf47c44, .62); else if (u) c[k] = mix(c[k], x < P.ox ? 0xffa256 : 0xd8a48a, .62); else if (r1) c[k] = mix(c[k], 0x7f96b4, .34); } }
   return [P.X(hx, hy) - P.ox, P.Y(hx, hy) - P.oy, P.X(-44, -87) - P.ox, P.Y(-44, -87) - P.oy, P.X(h2x - 4, h2y) - P.ox, P.Y(h2x - 4, h2y) - P.oy];
 }
+/** 움직이지 않는 별 하나: 네 갈래로 뾰족하다 */
+export function polar(f, x, y, s) {
+  const L = rnd(17 * s), z = .36; f.style({ blend: 'add', lit: false, gain: 1, z }); f.glow(x, y, 30 * s, 0x5fb0e0, .42, 3); f.glow(x, y, 12 * s, 0xc8f0ff, .6, 2); f.style({ blend: 'alpha', lit: false, gain: 1, z: z - .001 });
+  const arm = (n, w, c) => { for (let i = -n; i <= n; i++) { const a = rnd(w * (1 - Math.abs(i) / (n + 1)) ** 2.6); f.rect(x - a, y + i, a * 2 + 1, 1, c, 1); f.rect(x + i, y - a, 1, a * 2 + 1, c, 1); } }; arm(L, 5 * s, 0x8fd3f7); arm(rnd(L * .72), 3.6 * s, 0xf2f8ff); f.rect(x - 1, y - 1, 3, 3, 0xffffff, 1);
+}
 /** 첫 키를 누르면 하늘이 한 번 돌려고 한다: 시각 s(초) → 별이 돈 각도, 몸이 끌려간 정도 */
 const lurch = (s) => { if (s < 0) return [0, 0]; const a = s < .5 ? .62 * (s / .5) ** 2.2 : .62 + .1 * sin((s - .5) * 21) * Math.exp(-(s - .5) * 6); return [a, s < .5 ? (s / .5) ** 1.6 : cos((s - .5) * 9) * Math.exp(-(s - .5) * 4.2)]; };
 export function drawTitle(G, r) {
   const f = r.fx, t = G.t, W = G.W, H = G.H, q = LAY(W, H, G.por), [px, py] = q.pin, s = G.tl === undefined ? -1 : t - G.tl, [a, k] = G.calm ? [0, 0] : lurch(s), cr = G.calm ? 0 : (t % 7.4 < .22 ? .006 * sin(t % 7.4 / .22 * Math.PI) : 0), off = (s >= 0 ? a : 0) + cr;
   f.style({ blend: 'alpha', lit: false, gain: 1, z: .96 }); for (const [x, y, w, c] of trails(W, H, G.por, off)) f.rect(x, y, w, 1, c, 1);
-  /* 아직 떨어지는 방울 하나 */ { const x = rnd(G.por ? W * .84 : W * .945), y = rnd(G.por ? H * .5 : H * .16); f.style({ blend: 'alpha', lit: false, gain: 1, z: .95 }); for (let i = 3; i < 30; i++) if (i % 4 < 3) f.rect(x + rnd(i * .62), y - i, 1, 1, i < 14 ? 0x8fd3f7 : 0x2c74ac, 1); f.rect(x - 1, y - 2, 3, 5, 0x8fd3f7, 1); f.rect(x - 2, y - 1, 5, 3, 0x8fd3f7, 1); f.rect(x, y, 1, 1, 0xffffff, 1); f.style({ blend: 'add', lit: false, gain: 1, z: .94 }); f.glow(x, y, 13, 0x5fb0e0, .5 + .12 * sin(t * 1.7), 3); }
+  /* 아직 떨어지는 방울 하나 */ { const high = q.ty - 50 * q.k > H * .13 + 12, x = rnd(G.por ? W * .84 : high ? W * .7 : W * .37), y = rnd(G.por ? H * .62 : high ? H * .13 : H * .2); f.style({ blend: 'alpha', lit: false, gain: 1, z: .95 }); for (let i = 3; i < 30; i++) if (i % 4 < 3) f.rect(x + rnd(i * .62), y - i, 1, 1, i < 14 ? 0x8fd3f7 : 0x2c74ac, 1); f.rect(x - 1, y - 2, 3, 5, 0x8fd3f7, 1); f.rect(x - 2, y - 1, 5, 3, 0x8fd3f7, 1); f.rect(x, y, 1, 1, 0xffffff, 1); f.style({ blend: 'add', lit: false, gain: 1, z: .94 }); f.glow(x, y, 13, 0x5fb0e0, .5 + .12 * sin(t * 1.7), 3); }
   const [hx, hy, wx, wy, h2x, h2y] = holder({ t, fx: q.fx, lean: k * .13, slide: rnd(Math.max(0, k) * 9), sp: -off * 5, tr: (s >= 0 && s < 1.2) || t % 7.4 < .3 ? (G.n >> 1) & 1 : 0 }), X = q.fx, Y = q.g, x0 = X + hx, y0 = Y + hy, B = r.batch; BIG.draw(r, X, Y, .385);
   /* 줄 */ f.style({ blend: 'alpha', lit: false, gain: 1, z: .38 }); f.line(X + wx, Y + wy, X + h2x, Y + h2y, 1, 0xd8a48a, 1); f.style({ blend: 'alpha', lit: false, gain: 1, z: .37 }); const n = 40, v = Math.abs(k) * 3 + (cr ? .8 : 0); let ax = x0, ay = y0; for (let i = 1; i <= n; i++) { const u = i / n, x = x0 + (px - x0) * u, y = y0 + (py - y0) * u + sin(u * Math.PI) * v * sin(t * 60 + u * 9); f.line(ax, ay, x, y, 1, Math.hypot(x - q.sx, y - q.sy) < q.sr + 1 ? 0x7a2410 : u < .55 ? 0xffe3a6 : 0xf2f8ff, 1); ax = x; ay = y; }
-  f.style({ blend: 'add', lit: false, gain: 1, z: .36 }); const u = (t % 5) / 1.1; if (u < 1) { const x = x0 + (px - x0) * u, y = y0 + (py - y0) * u; f.rect(rnd(x) - 4, rnd(y), 8, 1, 0xd8f4ff, 1); f.glow(x, y, 7, 0x8fd3f7, .6, 2); } f.star(px, py, 9 + 2 * sin(t * 2.3) + Math.abs(k) * 8, 0xfff3cc, 1); f.glow(px, py, 16 + Math.abs(k) * 20, 0xffa256, .5 + Math.abs(k) * .4, 3);
+  f.style({ blend: 'add', lit: false, gain: 1, z: .36 }); const u = (t % 5) / 1.1; if (u < 1) { const x = x0 + (px - x0) * u, y = y0 + (py - y0) * u; f.rect(rnd(x) - 4, rnd(y), 8, 1, 0xd8f4ff, 1); f.glow(x, y, 7, 0x8fd3f7, .6, 2); } polar(f, px, py, 1 + (sin(t * 2.3) > .5 ? .12 : 0) + Math.abs(k) * .7);
   if (s >= 0 && s < .9) for (let i = 0; i < 16; i++) { const w = hash1(i, G.n >> 1), z = hash1(i, 3 + (G.n >> 1)); f.rect(rnd(X + 30 + k * 9 + 22 * w), rnd(Y - 2 - 9 * z), 2, 1, z > .5 ? 0xffd676 : 0xff8c2e, 1); }
-}
-
-/* ---------- 제목을 그림으로 */
-const inside = (P, x, y) => { let c = 0; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, ay] = P[i], [bx, by] = P[j]; if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) c ^= 1; } return c; };
-const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, hex = (c) => '#' + c.toString(16).padStart(6, '0');
-/** @returns {{ word: HTMLCanvasElement, nail: HTMLCanvasElement, bar: HTMLCanvasElement }} 못이 빠진 글자, 못, 못 자리에 들어갈 보통 획 */
-export function logo(dawn) {
-  const { w, h, x: ox, y: oy, nail, pin } = LOGO, sh = dawn ? 0x1f5f95 : 0x080f20, tint = dawn ? [0xffffff, 0xffffff, 0xffffff, 0xffffff] : [0xffe3b8, 0xfff0d6, 0xfffaf0, 0xf2f8ff];
-  const paint = (sets) => { const c = cv(w, h), g = c.getContext('2d'), on = new Int8Array(w * h).fill(-1); sets.forEach(([polys, k]) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const P of polys) if (inside(P, x + .5 - ox, y + .5 - oy)) { on[y * w + x] = k; break; } }); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on[y * w + x] >= 0) { g.fillStyle = hex(sh); if (y + 1 < h && on[(y + 1) * w + x] < 0) g.fillRect(x, y + 1, 1, 2); } for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = on[y * w + x]; if (k >= 0) { g.fillStyle = hex(tint[k]); g.fillRect(x, y, 1, 1); } } return c; };
-  const word = paint([[POL, 0], [LA, 1], [RI, 2], [SEU, 3]]), bar1 = paint([[[box(nail - 3, 0, nail + 3, 59)], 2]]);
-  const top = -24, H0 = pin - top + 2, n = cv(25, H0), g = n.getContext('2d'), r = (c, x, y, a, b) => { g.fillStyle = hex(c); g.fillRect(x, y, a, b); }, m = 12;
-  r(0x7a2410, 1, 0, 23, 8); r(0xf0582a, 1, 0, 23, 6); r(0xff9a56, 1, 0, 23, 2); r(0xffe3b8, 1, 0, 6, 2); r(0x7a2410, m - 5, 8, 11, 3); r(0xd8462a, m - 5, 8, 10, 2); for (let y = 11; y < H0; y++) { const u = Math.max(0, (y - (H0 - 24)) / 24), hw = Math.max(.5, 3 * (1 - u)), x0 = rnd(m + .5 - hw), ww = Math.max(1, rnd(hw * 2)); r(0xf0582a, x0, y, ww, 1); if (ww > 2) { r(0xffb878, x0, y, ww > 4 ? 2 : 1, 1); r(0xb8381c, x0 + ww - 1, y, 1, 1); } } for (let y = 20; y < H0 - 30; y += 11) r(0xb8381c, m - 1, y, 5, 1);
-  return { word, nail: n, bar: bar1, top };
 }

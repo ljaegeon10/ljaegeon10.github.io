@@ -1,12 +1,13 @@
-// 처음 화면: 첫 입력이 못을 박는다(그 입력으로 전체 화면도 켠다). 메뉴는 화살표, 마우스, 게임패드 모두로 고른다
-import { LOGO, LAY, logo } from './art/title.js';
+// 처음 화면: 첫 입력에 줄이 당겨지며 제목을 가른다(그 입력으로 전체 화면도 켠다). 메뉴는 화살표, 마우스, 게임패드 모두로 고른다
+import { LAY } from './art/title.js';
+import { letters } from './art/logo.js';
 import { settle } from './save.js';
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h) e.innerHTML = h; return e; }, wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const INK = '#0c162b', ring = (u) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2]].map(([x, y]) => `calc(${u}*${x}) calc(${u}*${y}) 0 ${INK}`).join(','), edge = (u) => `0 ${u} 0 ${INK}`;
 /* --px = 게임의 점 하나. 처음 화면의 글자와 여백은 모두 그 점의 배수다 */
 export const FRONT = `
 .pl .main{display:block;padding:0;background:none;zoom:1;font-size:calc(12*var(--px));line-height:calc(16*var(--px));text-shadow:${edge('var(--px)')}}
-.pl .main h1{position:absolute;left:calc(var(--lx,34)*var(--px));top:calc(var(--ly,12)*var(--px));width:calc(${LOGO.w}*var(--px));height:calc(${LOGO.h}*var(--px));font-size:0}.pl .main h1 canvas{cursor:inherit;touch-action:auto}
+.pl .main h1{position:absolute;left:calc(var(--lx,34)*var(--px));top:calc(var(--ly,12)*var(--px));width:calc(var(--lw,340)*var(--px));height:calc(var(--lh,111)*var(--px));font-size:0}.pl .main h1 canvas{cursor:inherit;touch-action:auto}.pl .main h1.whole canvas:not(:first-child),.pl .main h1:not(.whole) canvas:first-child{visibility:hidden}
 .pl .main .list{position:absolute;left:calc(var(--mx,40)*var(--px));top:calc(var(--my,130)*var(--px));display:grid;justify-items:start;column-gap:calc(26*var(--px))}.pl .main.two .list{grid-template-rows:repeat(4,auto);grid-auto-flow:column}
 .pl .main .list :is(button,a){font-size:inherit;line-height:inherit;min-height:calc(16*var(--px));padding:0 calc(6*var(--px)) 0 0;color:#8fa3bf;background:none;text-shadow:inherit;white-space:nowrap}.pl .main.dawn .list :is(button,a){color:#e6f2f8}.pl:not(.por) .main.dawn :is(.list,.any,.any small){text-shadow:0 var(--px) 0 #ffffffb0;color:#1f5f95}.pl:not(.por) .main.dawn .any,.pl:not(.por) .main.dawn .list :is(button,a){color:#17466f}.pl:not(.por) .main.dawn .list :is(button,a).on{color:#a3240c}
 .pl .main .list .on{color:#fff3e2}
@@ -24,16 +25,20 @@ export const FRONT = `
 .pl .set .keys{grid-column:1/-1;margin-top:8px}.pl .set .keys b{color:#ffb464}
 @media(prefers-reduced-motion:reduce){.pl .main .any span,.pl .ov ::before{animation:none!important}}`;
 
-/** 메뉴에서 고른 줄을 가리키는 작은 못 */
-export function pointer(G) { const c = el('canvas'); c.width = 16; c.height = 7; const g = c.getContext('2d'), r = (f, x, y, w, h) => { g.fillStyle = f; g.fillRect(x, y, w, h); }; r(INK, 0, 0, 4, 7); r(INK, 3, 1, 12, 5); r(INK, 14, 2, 2, 3); r('#ff8c2e', 1, 1, 2, 5); r('#ffe3a4', 1, 1, 2, 1); r('#ff8c2e', 3, 2, 10, 3); r('#ffe3a4', 3, 2, 10, 1); r('#c5492b', 3, 4, 10, 1); r('#ff8c2e', 13, 3, 2, 1); G.host.style.setProperty('--nail', `url(${c.toDataURL()})`); }
+/** 메뉴에서 고른 줄을 가리키는 작은 별 */
+export function pointer(G) { const c = el('canvas'); c.width = 16; c.height = 7; const g = c.getContext('2d'), star = (f, n, o) => { g.fillStyle = f; for (let i = -n; i <= n; i++) { const a = Math.abs(i) < 2 ? n - Math.abs(i) * (n - 1) : 0; g.fillRect(11 - a - o, 3 + i, a * 2 + 1 + o * 2, 1); } }; g.fillStyle = INK; g.fillRect(7, 2, 9, 3); g.fillRect(10, 0, 3, 7); g.fillRect(9, 1, 5, 5); star('#ffb464', 3, 0); g.fillRect(10, 2, 3, 3); g.fillStyle = '#fff3e2'; g.fillRect(11, 1, 1, 5); g.fillRect(9, 3, 5, 1); G.host.style.setProperty('--nail', `url(${c.toDataURL()})`); }
 const size = (c, x, y) => { Object.assign(c.style, { left: `calc(${x}*var(--px))`, top: `calc(${y}*var(--px))`, width: `calc(${c.width}*var(--px))`, height: `calc(${c.height}*var(--px))` }); return c; };
-/** 제목 글자를 놓는다. dawn 에는 못이 없고 보통 획이 있다 */
-export function wordmark(h1, dawn, shut) { const L = logo(dawn), n = size(L.nail, LOGO.x + LOGO.nail - 12, LOGO.y + L.top), b = size(L.bar, 0, 0); h1.append(size(L.word, 0, 0), b, n); h1.word = L.word; h1.nail = n; h1.bar = b; b.hidden = !dawn || shut; n.hidden = dawn && !shut; }
+/** 제목 글자를 놓는다. 처음에는 온전하고, 첫 입력 뒤에는 두 쪽이다. 끝을 본 뒤(dawn)에는 반대다 */
+export function wordmark(h1, dawn, shut) { h1.dawn = dawn; h1.classList.toggle('whole', !!dawn !== !!shut); }
+/** 두 쪽이 벌어진 자리: 위쪽은 줄을 따라 별 쪽으로, 아래쪽은 반대로 */
+const APART = [[3, -3], [-2, 2]], away = ([x, y], n = 1) => `translate(calc(${x * n}*var(--px)),calc(${y * n}*var(--px)))`;
+function word(h1, k, m) { const key = [k, m, h1.dawn].join(); if (h1.key !== key) { h1.key = key; const L = h1.L = letters(k, m, h1.dawn), [u, d] = [L.up, L.down]; h1.replaceChildren(size(L.whole, 0, 0), size(d, 0, 0), size(u, 0, 0)); u.style.transform = away(APART[0]); d.style.transform = away(APART[1]); } return h1.L; }
 /** 글자와 메뉴의 자리는 그림과 같은 표에서 나온다 */
 export function lay(G) {
   const v = G.ov; if (!v?.classList.contains('main')) return; const D = G.id === 'dawn', S = (k, n) => v.style.setProperty(k, n); v.classList.toggle('dawn', D); const q = LAY(G.W, G.H, G.por), p = parseFloat(G.host.style.getPropertyValue('--px')) || 1, c = G.cv.style, s = parseFloat(c.width) / G.W || p, at = (x, y) => [((parseFloat(c.left) || 0) + x * s) / p, ((parseFloat(c.top) || 0) + y * s) / p];
-  if (D && !G.por) { S('--lx', 30); S('--ly', 0); S('--mx', 34); S('--my', 122); return; }
-  const [x, y] = at(...q.pin), [mx, my] = at(q.mx, q.my); S('--lx', x - LOGO.x - LOGO.nail); S('--ly', y - LOGO.y - LOGO.pin); S('--mx', mx); S('--my', G.por ? my : Math.max(my, y + 12)); /* 못 끝이 그림의 못 끝에 오게 */
+  const h1 = v.firstChild, flat = D && !G.por, k = flat ? .82 : q.k, L = word(h1, k, flat ? .3 : q.m); S('--lw', L.w); S('--lh', L.h);
+  if (flat) { S('--lx', 22); S('--ly', 12); S('--mx', 34); S('--my', 122); return; }
+  const [x, y] = at(q.tx, q.ty), [mx, my] = at(q.mx, q.my); S('--lx', x - L.ox); S('--ly', y - L.oy); S('--mx', mx); S('--my', my);
 }
 
 /* ---------- 전체 화면 */
@@ -58,15 +63,15 @@ export function gate(G, v, dawn, first) {
   };
   G.open = open; addEventListener('keydown', key, true); v.addEventListener('click', open);
 }
-/** 못이 내리꽂혀 제목이 완성된다. 끝을 본 뒤에는 반대로, 못이 뽑혀 나간다 */
+/** 줄이 당겨지며 제목이 갈라진다. 끝을 본 뒤에는 반대로, 갈라졌던 글자가 다시 붙는다 */
 async function strike(G, h1, dawn) {
-  const n = h1.nail, u = (k) => `translateY(calc(${k}*var(--px)))`; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { n.hidden = !!dawn; h1.bar.hidden = !dawn; G.snd.fx(dawn ? 'star' : 'pin', .7); return; }
-  const at = (y) => { const b = h1.getBoundingClientRect(), c = G.cv.getBoundingClientRect(), q = b.width / LOGO.w; return [G.cam.x + (b.left + (LOGO.x + LOGO.nail) * q - c.left) / c.width * G.W, G.cam.y + (b.top + y * q - c.top) / c.height * G.H]; };
-  if (dawn) { n.animate([0, 2, -2, 3, 0].map((k) => ({ transform: u(k) })), { duration: 340, easing: 'steps(5)' }); G.snd.fx('chain', .5, 1.2, .4); await wait(340); h1.bar.hidden = false; n.animate([{ transform: 'none' }, { transform: u(-190) }], { duration: 420, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' }); G.snd.fx('zip', .6, .8); G.snd.fx('star', .8); G.ring(...at(LOGO.y + 40), 0xffffff, 46); await wait(420); n.hidden = true; return; }
+  const cut = () => h1.classList.toggle('whole', !!dawn), [, d, u] = h1.children; if (matchMedia('(prefers-reduced-motion:reduce)').matches) { cut(); G.snd.fx(dawn ? 'star' : 'cut', .7); return; }
+  const both = (f, o) => { u.animate(f.map((n) => ({ transform: away(APART[0], n) })), o); d.animate(f.map((n) => ({ transform: away(APART[1], n) })), o); };
+  if (dawn) { both([1, 1.6, 1.4, .4, 0], { duration: 420, easing: 'steps(6)' }); G.snd.fx('chain', .5, 1.2, .4); await wait(400); cut(); G.snd.fx('star', .8); G.snd.fx('latch', .6); G.ring(G.cam.x + 150, G.cam.y + 60, 0xffffff, 46); await wait(420); return; }
   /* 하늘이 한 번 돌려고 한다. 끌려가다가, 버틴다 */
   G.tl = G.t; G.snd.fx('chain', .6, .6); G.snd.fx('gear', .7, .5); G.snd.hiss(.5, .2, 300, .6, 0, 900); await wait(500);
-  G.snd.fx('slam', 1); G.snd.fx('clang', .45, .6); G.snd.fx('boom', .5); G.shake(9); const [x, y] = at(LOGO.y + LOGO.pin); G.ring(x, y, 0xffc878, 46); G.ring(x, y, 0xffffff, 22);
-  h1.word.animate([{ transform: u(2) }, { transform: u(-1) }, { transform: 'none' }], { duration: 200, easing: 'steps(3,jump-none)' }); n.animate([{ transform: `translateX(calc(-3*var(--px)))` }, { transform: `translateX(calc(2*var(--px)))` }, { transform: `translateX(calc(-1*var(--px)))` }, { transform: 'none' }], { duration: 240, easing: 'steps(4,jump-none)' }); await wait(480);
+  cut(); G.snd.fx('slam', 1); G.snd.fx('cut', .8, .8); G.snd.fx('clang', .4, .6); G.snd.fx('boom', .5); G.shake(9); const q = LAY(G.W, G.H, G.por); G.ring(G.cam.x + q.pin[0], G.cam.y + q.pin[1], 0x8fd3f7, 46); G.ring(G.cam.x + q.pin[0], G.cam.y + q.pin[1], 0xffffff, 22);
+  both([0, 3.4, 2.6, .6, 1.3, 1], { duration: 300, easing: 'steps(8,jump-none)' }); await wait(480);
 }
 
 /* ---------- 고르기: 화살표와 게임패드가 함께 쓴다 */

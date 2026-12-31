@@ -1,6 +1,7 @@
 // 우주항과 새벽 호에 놓인 것들, 차오르는 불길, 비, 기우는 배의 등
 import * as K from './art/kit.js';
-import { wisp, life, flames } from './art/smoke.js';
+import { wisp, life } from './art/smoke.js';
+import { drawSea, embers, comet } from './art/fire.js';
 const { R, hash1, clamp } = K, TAU = Math.PI * 2, rnd = Math.round;
 /* 3×5 점글자: 안내판과 기록에 쓴다 */
 const row = (f, x, y, s, c, a = 1) => { [...s].forEach((ch, i) => { const v = ch.charCodeAt(0); for (let q = 0; q < 6; q++) if (hash1(v * 7 + q, 3) > .36) f.rect(x + i * 6 + (q % 2) * 2, y + (q >> 1) * 2, 2, 1, c, a); }); };
@@ -28,16 +29,16 @@ export const PROP = {
   },
   /** 12년 늦게 떠나는 배: 불길 바로 위에 꼬리가 있다 */
   rocket(G, r, st, X) {
-    const B = r.batch, D = R.DOCK, y = rnd(G.chy - 6), h = 250; if (y - h > G.cam.y + G.H || y < G.cam.y - 40) return; B.style(st.far || st.back); const w = (v) => 27 * Math.min(1, Math.sqrt(1 - (1 - Math.min(1, v / .26)) ** 2)); for (let i = 0; i < h; i += 2) { const v = i / h, a = rnd(w(v)), Y = y - h + i, s = v > .3 && v < .32 || v > .66 && v < .68 ? 2 : 0; if (a < 1) continue; B.rect(X - a, Y, a * 2, 2, s ? D[3] : D[6]); B.rect(X - a, Y, Math.max(1, rnd(a * .3)), 2, s ? D[4] : D[9]); B.rect(X + rnd(a * .45), Y, a - rnd(a * .45), 2, D[4]); } for (const s of [-1, 1]) B.quad(X + s * 26, y - 74, X + s * 48, y - 14, X + s * 48, y + 4, X + s * 26, y - 14, D[s < 0 ? 5 : 3]); B.rect(X - 14, y - 3, 28, 8, D[2]); B.rect(X - 7, y - 176, 14, 18, D[1]); B.rect(X - 5, y - 174, 10, 14, 0x24404a); const f = r.fx; f.style({ blend: 'add', lit: false, gain: 1, z: .43 }); f.rect(X - 4, y - 173, 3, 6, 0xffe0a0, .7); r.addLight({ x: X, y: y + 10, radius: 190, color: [1, .56, .2], intensity: 1.1, soft: true });
+    const B = r.batch, D = R.DOCK, y = rnd(G.chy - 6), h = 250; if (y - h > G.cam.y + G.H || y < G.cam.y - 40) return; B.style(st.far || st.back); const w = (v) => 27 * Math.min(1, Math.sqrt(1 - (1 - Math.min(1, v / .26)) ** 2)); for (let i = 0; i < h; i += 2) { const v = i / h, a = rnd(w(v)), Y = y - h + i, s = v > .3 && v < .32 || v > .66 && v < .68 ? 2 : 0; if (a < 1) continue; B.rect(X - a, Y, a * 2, 2, s ? D[3] : D[6]); B.rect(X - a, Y, Math.max(1, rnd(a * .3)), 2, s ? D[4] : D[9]); B.rect(X + rnd(a * .45), Y, a - rnd(a * .45), 2, D[4]); } for (const s of [-1, 1]) B.quad(X + s * 26, y - 74, X + s * 48, y - 14, X + s * 48, y + 4, X + s * 26, y - 14, D[s < 0 ? 5 : 3]); B.rect(X - 14, y - 3, 28, 8, D[2]); B.rect(X - 7, y - 176, 14, 18, D[1]); B.rect(X - 5, y - 174, 10, 14, 0x24404a); const f = r.fx; comet(f, X, y + 6, 0, 1, 86, 15, G.t, .44, 5); f.style({ blend: 'add', lit: false, gain: 1, z: .43 }); f.rect(X - 4, y - 173, 3, 6, 0xffe0a0, .7); r.addLight({ x: X, y: y + 10, radius: 190, color: [1, .56, .2], intensity: 1.1, soft: true });
   },
 };
 /** 아래에서 차오르는 불길 */
 const SMOKE = [0x33454a, 0x4a4f4e, 0x7a5a48, 0xb8683a];
 export function drawRise(G, f, r) {
   const c = G.cam, y = rnd(G.chy), t = G.t; if (y > c.y + G.H + 60) return; const x0 = c.x - 20, w = G.W + 40, q = Math.floor(t * 12) / 12;
-  /* 불 위의 연기: 이어진 띠로 깔리고, 밑에서 불빛을 받는다 */ f.style({ blend: 'alpha', lit: false, gain: 1, z: .46 }); for (let i = Math.floor(x0 / 20) - 1; i * 20 < x0 + w + 20; i++) { const h = hash1(i, 21); if (h > .45) { const k = (h * 7 + q * (.2 + .1 * h)) % 1, [R, g] = life(k, 9, 12); wisp(f, i * 20 + 12 * k, y - 22 - 34 * k, R, i, SMOKE, g); } wisp(f, i * 20 + 9 * (h - .5), y - 13 - 11 * hash1(i, 22) - rnd(2 * Math.sin(q * 2 + i)), 11 + 6 * hash1(i, 23), i + 3, SMOKE); }
-  flames(r, x0, w, y, G.H + 40, q, 1);
-  f.style({ blend: 'add', lit: false, gain: 1, z: .29 }); for (let i = 0; i < 26; i++) { const k = (hash1(i, 7) + t * (.4 + .4 * hash1(i, 8))) % 1; f.rect(rnd(c.x + hash1(i, 9) * G.W + 6 * Math.sin(k * 7 + i)), rnd(y - k * 110), 2, 2, 0xffc464, .9 * (1 - k)); } for (let i = 0; i < 3; i++) r.addLight({ x: c.x + G.W * (.2 + .3 * i), y: y - 12, radius: 150, color: [1, .5, .18], intensity: 1, soft: true });
+  /* 불 위의 연기: 불길 끝에서 덩어리로 떨어져 나와 오르며 흩어지고, 밑에서 불빛을 받는다 */ f.style({ blend: 'alpha', lit: false, gain: 1, z: .46 }); for (let i = Math.floor(x0 / 17) - 1; i * 17 < x0 + w + 20; i++) { const h = hash1(i, 21), k = (h * 7 + q * (.16 + .1 * hash1(i, 22))) % 1, [R, g] = life(k, 8 + 3 * h, 12 + 5 * h); wisp(f, i * 17 + 14 * k * (h - .3) + 9 * (h - .5), y - 24 - 16 * hash1(i, 23) - 34 * k, R, i, SMOKE, g); }
+  drawSea(G, r, x0, w, y, .299);
+  embers(f, x0, w, y, t, .29); for (let i = 0; i < 3; i++) r.addLight({ x: c.x + G.W * (.2 + .3 * i), y: y - 12, radius: 150, color: [1, .5, .18], intensity: 1, soft: true });
 }
 /** 비: 비스듬히 긋고, 닿은 자리에서 튄다 */
 export function rain(G, f, t) {

@@ -1,4 +1,5 @@
 // 넓은 장면: 장이 바뀔 때와 이야기가 크게 움직일 때 잠깐 나온다. 사람은 아주 작고, 세상은 아주 크다
+import { comet } from './fire.js';
 import * as K from './kit.js';
 import { Pic, tone, bay, mix } from './pic.js';
 import { C } from './people.js';
@@ -237,7 +238,7 @@ export const SHOTS = {
     draw(G, r, q) {
       const f = r.fx, S = G.S, X = G.cam.x + S.vw * .56, t = q.t, go = max(0, t - .9), g0 = S.H - S.vh * .13, ry = G.cam.y + S.vh * (t < 5.5 ? lerp(.62, .4, clamp(go / 3.4, 0, 1)) : lerp(.4, .2, smooth(clamp((t - 5.5) / 4, 0, 1)))), y = min(g0, t < 1.1 ? g0 : max(ry, g0 - 30 * go * go - 4 * go)), s = S.vh / 270, fl = G.n >> 1, dark = G.cam.y > (S.H - S.vh) * .42;
       /* 불기둥과 연기: 지나온 자리에 남는다. 1초에 열두 번만 다시 그려 도트의 박자를 지킨다 */ const n = floor(t * 12); if (q.gn !== n || !this.pl) { q.gn = n; q.gy = rnd(G.cam.y) - 40; this.plume(S, q.gy, X - G.cam.x, y, g0, floor(t * 12) / 12, s, dark); } this.st ||= K.makeStyle({ z: .5, occ: 0, emis: 0, outline: null, shade: 'flat' }); this.pl.draw(r, this.st, G.cam.x, q.gy);
-      f.style({ ...ADD, z: .3 }); if (t > .35) { const L = (t < 1.1 ? 20 : 46 + 8 * h1(fl, 3)) * s; f.band(X, y - 2, X, y + L * 1.5, 8 * s, 3 * s, 0xffaa60, .9); f.band(X, y - 2, X, y + L, 5 * s, 1, 0xfff6d8, 1); f.glow(X, y + 8 * s, (70 + 12 * h1(fl, 4)) * s, 0xff9a48, .75, 5); f.glow(X, y + 8 * s, 190 * s, 0xec7450, .3, 5); }
+      f.style({ ...ADD, z: .3 }); if (t > .35) { const L = (t < 1.1 ? 20 : 46 + 8 * h1(fl, 3)) * s; comet(f, X, y + 3 * s, 0, 1, L * 2.3, 7.5 * s, t, .3, 3); f.style({ ...ADD, z: .299 }); f.band(X, y - 2, X, y + L * .8, 4 * s, 1, 0xfff6d8, .9); f.glow(X, y + 8 * s, (70 + 12 * h1(fl, 4)) * s, 0xff9a48, .75, 5); f.glow(X, y + 8 * s, 190 * s, 0xec7450, .3, 5); }
       /* 배 */ f.style({ ...FX, z: .28 }); const H = 64 * s, w = 13 * s, P = dark ? [0xe8d8a8, 0x9ab09a, 0x5e8078, 0x38585a] : [0xfff6d8, 0xf0c090, 0xb87868, 0x6a4a62]; for (const d of [-1, 1]) f.quad(X + d * w * .4, y - H * .34, X + d * w * 1.05, y - H * .06, X + d * w * 1.05, y + 2, X + d * w * .4, y - H * .03, P[d < 0 ? 1 : 3]); for (let j = 0; j < H; j++) { const v = j / H, e = max(1, w * .5 * (v < .28 ? sqrt(1 - (1 - v / .28) ** 2) : 1)), Y = rnd(y - H + j), st = v > .56 && v < .64; f.rect(rnd(X - e), Y, max(1, rnd(e * .45)), 1, P[0], 1); f.rect(rnd(X - e * .55), Y, max(1, rnd(e * .85)), 1, st ? 0xb4502c : P[1], 1); f.rect(rnd(X + e * .28), Y, max(1, rnd(e * .75)), 1, st ? 0x7a3222 : v > .3 && v < .33 ? P[3] : P[2], 1); }
       tiny(f, G.cam.x + S.vw * .2, S.H - S.vh * .2 + 1, G.t, { rim: 0xffaa60, len: 13, wind: 2.2 }); if (dark) { f.style({ ...FX, z: .26 }); for (let i = 0; i < 90; i++) { const z = .5 + .5 * h1(i, 3), v = 430 * z, a = ((h1(i, 1) * (S.vw + 60) - G.t * v * .3) % (S.vw + 60) + S.vw + 60) % (S.vw + 60) - 20, b = ((h1(i, 2) * (S.vh + 40) + G.t * v - G.cam.y * z) % (S.vh + 40) + S.vh + 40) % (S.vh + 40) - 20; f.line(rnd(G.cam.x + a), rnd(G.cam.y + b), rnd(G.cam.x + a - 3 * z), rnd(G.cam.y + b + 9 * z), 1, 0xc8cc9a, .3 + .3 * z); } }
     },
