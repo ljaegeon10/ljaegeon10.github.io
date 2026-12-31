@@ -173,7 +173,7 @@ export class Polaris {
     addEventListener('keydown', (e) => on(e, 1)); addEventListener('keyup', (e) => on(e, 0)); addEventListener('blur', () => { k.l = k.r = k.j = k.slow = 0; this.drop(); });
     hands(this);
   }
-  press() { this.mouse.down = 1; if (this.sc !== 'play') return; if (this.rdT > 0 && this.rdT < 1.9) this.rdT = .01; const p = this.p; if (p.hurt > 0 || (!p.on && p.n <= 0)) this.pb = 0.16; this.pinAt(); }
+  press() { this.mouse.down = 1; if (this.q) this.q.tap = 1; if (this.sc !== 'play') return; if (this.rdT > 0 && this.rdT < 1.9) this.rdT = .01; const p = this.p; if (p.hurt > 0 || (!p.on && p.n <= 0)) this.pb = 0.16; this.pinAt(); }
   /** 창이 바뀌어 손이 끊긴 것. 결말과 회상에서는 놓은 것으로 치지 않는다 */
   drop() { if (this.sc === 'last' || this.sc === 'bike') this.mouse.down = 0; else this.release(); }
   release() { if (!this.mouse.down) return; this.mouse.down = 0; if (this.sc === 'play') this.letGo(); if (this.sc === 'bike') this.bikeGo(); if (this.sc === 'last') this.lastGo(); }

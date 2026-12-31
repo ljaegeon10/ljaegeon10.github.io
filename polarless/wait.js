@@ -44,7 +44,8 @@ export function stepRoom(G) {
   if (q.quake > 0) { q.quake -= DT; if (G.n % 7 === 0) G.shake(3 * min(1, q.quake)); if (G.n % 3 === 0) q.dust.push({ x: G.cam.x + G.W * hash1(G.n, 3), y: 24, v: 0, t: 0, s: 1 + (hash1(G.n, 5) * 2 | 0) }); }
   for (const e of q.dust) { e.t += DT; e.v += 260 * DT; e.y = min(289, e.y + e.v * DT); } if (q.dust.length) q.dust = q.dust.filter((e) => e.t < 1.6);
   /* 윈치를 멘다 */
-  const last = i === N - 1 && q.li >= L.length && G.sayT <= .35; if (last && !q.got) { q.ask = 1; G.hint(G.touch ? '화면을 눌러 윈치를 멘다' : G.padOn ? '[RT] 를 눌러 윈치를 멘다' : '[마우스 왼쪽] 을 눌러 윈치를 멘다'); if (p.x < HOOK - 34) G.hint('윈치 앞으로 간다'); else if (G.mouse.down || G.key.pin || G.key.j) { q.got = .001; q.ask = 0; G.hint(''); S.fx('latch', 1); S.fx('gear', .7, .8); S.pin(); G.stopF(8, 'stop'); G.shake(9); G.ring(p.x, 262, 0xffb464, 90); p.f = 1; p.vx = 0; } }
+  const last = i === N - 1 && q.li >= L.length && G.sayT <= .35; if (last && !q.got) { q.ask = 1; G.hint(G.touch ? '화면을 눌러 윈치를 멘다' : G.padOn ? '[RT] 를 눌러 윈치를 멘다' : '[마우스 왼쪽] 을 눌러 윈치를 멘다'); if (p.x < HOOK - 34) G.hint('윈치 앞으로 간다'); else if (q.tap || G.mouse.down || G.key.pin || G.key.j) { q.got = .001; q.ask = 0; G.hint(''); S.fx('latch', 1); S.fx('gear', .7, .8); S.pin(); G.stopF(8, 'stop'); G.shake(9); G.ring(p.x, 262, 0xffb464, 90); p.f = 1; p.vx = 0; } }
+  q.tap = 0; /* 한 프레임보다 짧게 톡 눌러도 놓치지 않는다 */
   if (q.got) { q.got += DT; if (q.got > .55 && !q.m1) { q.m1 = 1; S.music('day', .05); S.fx('chain', .5, 1); G.say('“새벽아. *아빠가 데리러 갈게.*”', 0, 3.6); } if (q.got > 1.7 && !q.dr) { q.dr = .001; S.fx('door', .8); G.shake(4); G.hint(G.touch ? '▶ 버튼으로 나간다' : G.padOn ? '[왼쪽 막대] 로 나간다' : '[D] 로 나간다'); } if (q.dr) q.dr = min(1, q.dr + DT * 1.6); if (p.x > DOOR + 20 || q.got > 26) { q.out = 1; endRoom(G); } }
 }
 function groan(G, q) { q.quake = 1.7; const S = G.snd; S.tone(58, 1.8, .4, 'sawtooth', 0, 43); S.tone(87, 1.6, .16, 'triangle', .1, 61); S.fx('bell', .3, .42); S.fx('wall', .4, .5); G.shake(7); }
