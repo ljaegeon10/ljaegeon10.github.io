@@ -13,7 +13,7 @@ export async function startPro(G) {
 export function endPro(G) { if (G.sc !== 'pro') return; logEnd(G); G.sc = 'wait'; G.hint(''); G.say(''); G.corner.firstChild.textContent = '메뉴'; G.host.classList.remove('still', 'pro'); G.snd.line(0, 0); G.fadeTo('#0b0712', 1, 1.2); setTimeout(() => { G.old = 0; G.q = null; G.sc = 'card'; G.go(-1, { card: 1, pro: 1 }); }, 1300); }
 export function stepPro(G) {
   const q = G.q, p = G.p, once = (k, c, f) => { if (c && !q[k]) { q[k] = 1; f(); } }, down = G.mouse.down || G.key.pin, tell = (k, c, t, blue, sec, f) => once(k, c && q.t >= q.nx, () => { q.nx = q.t + sec + .5; f?.(); G.say(t, blue, sec); }) /* 앞말을 다 읽을 틈을 준 뒤에 다음 말 */; q.t += DT; q.clk += DT * q.k;
-  if (q.ph >= 2 && p.x > EDGE - 40) { G.key.l = G.key.r = 0; G.key.j = 0; } if (q.ph < 3 || !p.on) { G.solids = G.S.solids; G.stepP(); } else p.vx = 0; p.n = 2; if (p.y > 420) { const [x, y] = G.safe; G.resetP(x, y); G.old = 1; G.fadeTo('#0b0712', 1, 0); setTimeout(() => G.fadeTo('#0b0712', 0, .35), 140); G.hint(G.touch ? '▲ 로 뛰어 건넌다' : '[Space] 로 뛰어 건넌다'); G.hintT = 3; }
+  if (q.ph >= 2 && p.x > EDGE - 40) { G.key.l = G.key.r = 0; G.key.j = 0; } if (q.ph < 3 || !p.on) { G.solids = G.S.solids; G.stepP(); } else p.vx = 0; p.n = 2; if (p.y > 420) { const [x, y] = G.safe; G.resetP(x, y); G.old = 1; G.fadeTo('#0b0712', 1, 0); setTimeout(() => G.fadeTo('#0b0712', 0, .35), 140); G.hint(G.touch ? '▲ 버튼으로 뛰어 건넌다' : '[Space] 로 뛰어 건넌다'); G.hintT = 3; }
   if (q.wave > 0) q.wave -= DT; for (const b of q.birds) { b.x -= b.s * DT * q.k; if (b.x < -20) b.x += 5200; }
   if (!q.ph) { // 배가 도시 위를 지난다
     q.sx += ((p.x + 150 + p.vx * .6 + 40 * sin(q.t * .4)) - q.sx) * 0.016; q.sy = 64 + Math.max(0, G.gy() - 20) + 4 * sin(q.t * 1.1);
