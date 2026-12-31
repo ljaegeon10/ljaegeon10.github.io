@@ -2,8 +2,9 @@
 import * as K from './art/kit.js';
 import * as M from './art/people.js';
 import { logGo, logEnd } from './log.js';
+import { wisp, life } from './art/smoke.js';
 const { clamp, hash1 } = K, TAU = Math.PI * 2, DT = 1 / 60, { sin, cos } = Math;
-const HOLD = 4.4, EDGE = 3460;
+const HOLD = 4.4, EDGE = 3460, SMOKE = [0xf4bc86, 0xd99570, 0xb87060, 0x8e5058];
 const ROOF = () => ({ i: -1, ch: 2, name: '', pro: 1, place: 'dusk', W: 3920, H: 360, base: 290, start: 90, foes: [], objs: [], solids: [[-60, 560, 290, 0], [630, 1010, 290, 0], [1010, 1190, 256, 0], [1270, 1700, 290, 0], [1780, 2330, 290, 0], [2400, 2790, 262, 0], [2860, 3980, 290, 0]] });
 export async function startPro(G) {
   if (G.busy) return; G.busy = 1; G.sc = 'wait'; G.fadeTo('#0b0712', 1, 0.6); await new Promise((f) => setTimeout(f, 700)); G.bake(ROOF()); G.old = 1; G.lock = [0, EDGE + 400]; G.resetP(90, 290); G.safe = [90, 290]; G.cam.x = 0; G.cam.y = G.gy(); G.snd.scene('dusk'); G.snd.music('title'); if (G.snd.c) G.snd.buf('m_fall').catch(() => {});
@@ -53,7 +54,7 @@ function drawArc(G, r) {
 export function drawPro(G, r) {
   drawArc(G, r); const q = G.q, f = r.fx, B = r.batch, t = q.clk; f.style({ blend: 'alpha', lit: false, gain: 1, z: .6 });
   for (const b of q.birds) { const w = sin(t * 9 + b.x * .02) > 0 ? 2 : -1; f.line(b.x - 4, b.y - w, b.x, b.y, 1, 0x2a1628, .85); f.line(b.x, b.y, b.x + 4, b.y - w, 1, 0x2a1628, .85); }
-  for (const [x, y] of [[250, 268], [820, 268], [1100, 234], [1500, 268], [2100, 268], [2620, 240], [3300, 268]]) for (let i = 0; i < 12; i++) { const k = (i / 12 + t * .11) % 1; f.circle(x - 46 * k * k - 6 * sin(k * 7 + x), y - 74 * k, 2 + 6 * k, 0xd99570, .32 * (1 - k)); }
+  for (const [x, y] of [[250, 268], [820, 268], [1100, 234], [1500, 268], [2100, 268], [2620, 240], [3300, 268]]) if (x > G.cam.x - 40 && x < G.cam.x + G.W + 90) for (let i = 0; i < 15; i++) { const k = 1 - (i / 15 + 1 - (t * .08) % 1) % 1, [r, g] = life(k, 2.6, 9), h = hash1(i, x); wisp(f, x - 56 * k * k - 5 * sin(k * 5 + x) + 13 * (h - .5) * k, y - 86 * k, r * (.62 + .75 * hash1(i, x + 1)), i + x, SMOKE, g); }
   if (!q.ph) { const x = Math.round(q.sx), y = Math.round(q.sy), bad = q.warn && G.n % 10 < 5; f.style({ blend: 'add', lit: false, gain: 1, z: .55 }); f.band(x + 22, y, x + 120, y - 3, 3, 0, 0xffe0b0, .5); B.style(G.rs); B.quad(x - 24, y + 2, x - 8, y - 6, x + 22, y - 5, x + 24, y + 5, 0xd2d9dc); B.quad(x - 24, y + 2, x + 24, y + 1, x + 24, y + 6, x - 10, y + 7, 0x98a2ac); B.quad(x + 12, y - 5, x + 24, y - 14, x + 27, y - 13, x + 23, y - 3, 0xfafcfa); B.quad(x + 6, y + 5, x + 22, y + 4, x + 27, y + 11, x + 18, y + 9, 0x59606e); B.rect(x - 14, y - 3, 8, 4, 0x8fd3f7); B.rect(x - 13, y - 3, 3, 1, 0xf2fcff); B.rect(x + 2, y - 2, 2, 2, bad ? 0xff4a2a : 0xc8e020); f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); f.glow(x - 10, y - 1, 13, bad ? 0xff5a2a : 0x8fd3f7, .5, 2); r.addLight({ x: x - 10, y, radius: 70, color: [.35, .72, 1], intensity: .6, soft: true }); return; }
   f.style({ blend: 'add', lit: false, gain: 1, z: .5 }); for (const b of q.bits) { const a = clamp(1.6 - b.t * .3, 0, 1) * (b.y < 300 ? 1 : 0); f.rect(Math.round(b.x), Math.round(b.y), b.s, Math.max(1, b.s - 1), b.c, a); f.band(b.x, b.y, b.x - b.vx * .16, b.y - b.vy * .16, b.s * .8, 0, b.c === 0xc8e020 ? 0xc8e020 : 0xff7a2a, .45 * a); }
   for (const b of q.wk || []) if (!b.hit) { f.band(b.x, b.y, b.x + 52, b.y - 82, 9, 0, 0xff7a2a, .6); f.band(b.x, b.y, b.x + 26, b.y - 41, 5, 0, 0xffe0a0, .8); f.circle(b.x, b.y, 4, 0xfff3e2, 1); f.glow(b.x, b.y, 22, 0xff7a2a, .5, 2); }
