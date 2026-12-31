@@ -25,8 +25,8 @@ else try {
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   const { Polaris } = await import('./game.js');
   await Polaris.mount(document.getElementById('g'), { img: 'img/', page: true, home: '../', homeText: '게임 라이브러리', onLoad: (u) => at(.5 + u * .5) });
-  ld.remove();
-} catch (e) { console.error(e); ld.innerHTML = '<span>게임을 불러오지 못했습니다.<br><a href="">다시 불러오기</a></span>'; }
+  ld.remove(); try { sessionStorage.removeItem('pl-re'); } catch { /* 저장이 막힌 창 */ }
+} catch (e) { console.error(e); let again = 0; try { again = !sessionStorage.getItem('pl-re'); sessionStorage.setItem('pl-re', 1); } catch { /* 저장이 막힌 창 */ } if (again) setTimeout(() => location.reload(), 900); else ld.innerHTML = '<span>게임을 불러오지 못했습니다.<br><a href="">다시 불러오기</a></span>'; }
 </script>
 </body>
 </html>
