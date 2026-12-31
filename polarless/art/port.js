@@ -1,4 +1,5 @@
 // 우주항과 새벽 호: 비가 그치지 않는 발사장, 아직 떨어지는 배의 안쪽
+import { heaps } from './smoke.js';
 import * as K from './kit.js';
 import * as Wd from './world.js';
 const { R, Z, put, lin } = K, h1 = K.hash1, h2 = K.hash2, rnd = Math.round;
@@ -25,8 +26,8 @@ export const make = ({ V, U, H1, base, box, every, cylr }) => ({
     ramps: [R.RAIN, R.DOCK, R.CLAY], mk: () => [R.DOCK, 4],
     sky(L) {
       const { w, h } = L, u = U(); dark(L, 1); L.brush({ mat: { unlit: true } }); K.skyGradient(L, 0, 0, w, rnd(h * .8), R.RAIN, { seam: 6, warp: 8, curve: 1.5 - .3 * u, seed: 6 + V(), glow: { x: rnd(w * (.2 + .1 * u)), y: rnd(h * .74), r: 300, ry: 110, steps: 4 } }); L.rect(0, rnd(h * .8), w, h, R.RAIN.at(-1));
-      K.clouds(L, [0, h * .5, w, h * .2], [R.RAIN[10], R.RAIN[8], R.RAIN[7], R.RAIN[6]], { cell: [150, 10], cover: .42, sun: [-.6, .8], seed: 21 + V() }); K.clouds(L, [0, 0, w, h * .42], [R.RAIN[6], R.RAIN[4], R.RAIN[3], R.RAIN[2]], { cell: [210, 26], cover: .66, sun: [-.5, .8], seed: 4 + V(), belly: 4 });
-      dark(L, 1); L.brush({ mat: { unlit: true } }); for (let i = 0; i < 9; i++) { const x0 = rnd(w * H1(i, 31)), n = 26 + rnd(60 * H1(i, 32)), y0 = rnd(h * (.2 + .16 * H1(i, 33))), len = rnd(h * .46); for (let y = 0; y < len; y++) for (let x = 0; x < n; x++) { const e = Math.min(x, n - x) / 14, X = x0 + x - rnd(y * .32), Y = y0 + y; if (X < 0 || X >= w || ((X & 1) * 2 + (Y & 1) * 3 + ((X >> 1) & 1) + .5) / 7 > Math.min(.55, e * .6) * (1 - y / len * .5)) continue; const k = 3 + Math.floor(y / len * 5); L.put(X, Y, R.RAIN[k]); } }
+      K.clouds(L, [0, h * .5, w, h * .2], [R.RAIN[10], R.RAIN[8], R.RAIN[7], R.RAIN[6]], { cell: [150, 10], cover: .42, sun: [-.6, .8], seed: 21 + V() }); K.clouds(L, [0, 0, w, h * .42], [R.RAIN[6], R.RAIN[4], R.RAIN[3], R.RAIN[2]], { cell: [210, 26], cover: .66, sun: [-.5, .8], seed: 4 + V(), belly: 4 }); heaps(L, h * .64, 64 + 18 * H1(V(), 71), [R.RAIN[11], R.RAIN[9], R.RAIN[7], R.RAIN[6], R.RAIN[5], R.RAIN[4]], null, 27 + V(), { gap: 1.5, flat: 1 });
+      dark(L, 1); L.brush({ mat: { unlit: true } }); for (let i = 0; i < 9; i++) { const x0 = rnd(w * H1(i, 31)), n = 26 + rnd(60 * H1(i, 32)), y0 = rnd(h * (.2 + .16 * H1(i, 33))), len = rnd(h * .46); /* 먼 비: 비스듬한 가는 줄 */ for (let q = 0; q < n; q += 2 + rnd(3 * H1(q, i + 34))) for (let y = rnd(len * .3 * H1(q, i + 35)), k = 0; y < len; k++) { const m = 7 + rnd(20 * H1(q * 7 + k, i + 36)); for (let j = 0; j < m && y + j < len; j++) { const X = x0 + q - rnd((y + j) * .32); if (X >= 0 && X < w) L.put(X, y0 + y + j, R.RAIN[3 + Math.floor((y + j) / len * 5)]); } y += m + 3 + rnd(12 * H1(q * 5 + k, i + 37)); } }
     },
     nail(L) {
       Wd.spike(L, rnd(L.w * .8), 40, L.h, 46 + rnd(16 * U()), { z: .9, body: 4, light: { receive: .4 } });
