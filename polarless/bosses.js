@@ -2,13 +2,14 @@
 import * as K from './art/kit.js';
 import * as M from './art/people.js';
 import { TAGS } from './names.js';
+import { bossName } from './level.js';
 const { clamp, hash1 } = K, TAU = Math.PI * 2, { sin, cos, PI } = Math, sgn = Math.sign;
 const slashing = (p) => p.fly > 0 || p.hook || (p.pin && Math.hypot(p.vx, p.vy) > 230);
 const has = (G, name) => Object.keys(G.save.tags).some((k) => TAGS[G.nameOf(k)]?.[0] === name);
 const say = (G, t, sec = 3.4) => G.say(t, 2, sec);
 /** 가슴의 불씨를 벤다. 파란 몸이면 둘 */
 function wound(G, b, x, y, n) {
-  const p = G.p; b.hp -= n; b.hurt = 0.55; b.took = (b.took || 0) + 1; G.foe.querySelector('i').style.width = Math.max(0, b.hp / b.max * 100) + '%'; G.stopF(p.blue ? 13 : 9, 'stop'); G.shake(8); G.snd.hit(3, 0.07); G.shards(x, y, -sgn(p.vx) * 160, -60, 30); G.fx2.push({ k: 'cut', x, y, a: Math.atan2(p.vy, p.vx), c: p.blue ? 0x8fd3f7 : 0xffd676, t: 0, d: 0.26 }); bounce(G, x, 260); if (b.hp <= 0 && b.k !== 'own') { G.bossOut(); return 1; } return 0;
+  const p = G.p; b.hp -= n; b.hurt = 0.55; b.took = (b.took || 0) + 1; G.snd.grow(1 - b.hp / b.max, b.max - b.hp); G.foe.querySelector('i').style.width = Math.max(0, b.hp / b.max * 100) + '%'; G.foe.firstChild.textContent = bossName(G, b); G.stopF(p.blue ? 13 : 9, 'stop'); G.shake(8); G.snd.hit(3, 0.07); G.shards(x, y, -sgn(p.vx) * 160, -60, 30); G.fx2.push({ k: 'cut', x, y, a: Math.atan2(p.vy, p.vx), c: p.blue ? 0x8fd3f7 : 0xffd676, t: 0, d: 0.26 }); bounce(G, x, 260); if (b.hp <= 0 && b.k !== 'own') { G.bossOut(); return 1; } return 0;
 }
 function bounce(G, x, v) { const p = G.p; if (p.pin) { p.pin = null; G.snd.line(0, 0); } G.mouse.down = 0; p.hook = null; p.n = 2; p.vx = (p.x < x ? -1 : 1) * v; p.vy = -230; p.fly = 0.2; p.blue = 0; p.zip = 0; p.inv = Math.max(p.inv, 0.7); }
 function clank(G, x, y) { const p = G.p; G.stopF(4); G.shake(4); G.snd.tone(1500, .25, .3, 'square', 0, 700); G.snd.fx('clang', .35, 1.3); G.ring(x + (p.x < x ? -12 : 12), y, 0xffd676, 20); bounce(G, x, 220); }
@@ -36,7 +37,7 @@ const thrower = {
       q.t += DT; q.a += DT * (q.back ? 14 : 4); const mine = p.pin && p.pin.o === q;
       if (mine) { q.held = 1; q.vx *= 0.86; q.vy *= 0.86; q.x += q.vx * DT; q.y += q.vy * DT; }
       else if (q.held && !q.back) { q.back = 1; q.t = 0; G.snd.fx('go', .9, .8); G.ring(q.x, q.y, 0x8fd3f7, 30); G.hint(''); }
-      if (q.back) { const a = Math.atan2(cy - q.y, cx - q.x), v = 300 + q.t * 700; q.x += cos(a) * v * DT; q.y += sin(a) * v * DT; if (Math.hypot(q.x - cx, q.y - cy) < 24 || q.t > 2.5) { q.dead = 1; G.shards(q.x, q.y, 0, -40, 40); G.shake(10); G.stopF(9); G.snd.fx('wall', .9); G.snd.fx('boom', .7); b.stun = 2.4; b.took = 0; b.m = ''; b.q = 1.2; b.jump = 0; b.y = S.base; b.hurt = 0; if (b.hp > 1) { b.hp--; G.foe.querySelector('i').style.width = b.hp / b.max * 100 + '%'; } if (!b.tip2) { b.tip2 = 1; G.hint('감싸던 팔이 풀렸다. 지금 벤다'); G.hintT = 3; } } }
+      if (q.back) { const a = Math.atan2(cy - q.y, cx - q.x), v = 300 + q.t * 700; q.x += cos(a) * v * DT; q.y += sin(a) * v * DT; if (Math.hypot(q.x - cx, q.y - cy) < 24 || q.t > 2.5) { q.dead = 1; G.shards(q.x, q.y, 0, -40, 40); G.shake(10); G.stopF(9); G.snd.fx('wall', .9); G.snd.fx('boom', .7); b.stun = 2.4; b.took = 0; b.m = ''; b.q = 1.2; b.jump = 0; b.y = S.base; b.hurt = 0; if (b.hp > 1) { b.hp--; G.snd.grow(1 - b.hp / b.max, b.max - b.hp); G.foe.querySelector('i').style.width = b.hp / b.max * 100 + '%'; } if (!b.tip2) { b.tip2 = 1; G.hint('감싸던 팔이 풀렸다. 지금 벤다'); G.hintT = 3; } } }
       else if (!mine) { q.vy += 300 * DT; q.x += q.vx * DT; q.y += q.vy * DT; if (!slashing(p) && Math.hypot(q.x - p.x, q.y - p.y + 24) < 26) { G.hurt(1, sgn(q.vx) || 1); q.dead = 1; G.shards(q.x, q.y, 0, 0, 20); } else if (q.y > S.base - 11) { q.dead = 1; G.shards(q.x, S.base - 10, 0, -60, 26); G.snd.fx('wall', .6, 1.2); G.shake(5); for (let i = -1; i < 2; i += 2) G.balls.push({ x: q.x, y: S.base - 16, vx: i * 130, vy: -90, t: 0, g: 260 }); } }
       if (q.dead) { if (mine) { p.pin = null; G.snd.line(0, 0); } G.objs.splice(G.objs.indexOf(q), 1); }
     }
@@ -124,13 +125,13 @@ function paint(G, r, b, P) { const t = G.t, f = r.fx, c = b.core; if (b.hurt > 0
 const KIND = { thrower, keeper, own };
 export function bossIn(G) {
   const o = G.S.boss, l = o.x - 60; G.lock = [l, l + Math.max(G.W, 540)]; const b = G.boss = { k: o.kind, x: 0, y: G.S.base, hp: o.hp, max: o.hp, t: 0, q: 2, open: 0, hurt: 0, m: '', n: 0 };
-  G.foe.firstChild.textContent = o.name; G.foe.hidden = false; G.foe.querySelector('i').style.width = '100%'; G.snd.scene('boss'); G.shake(6); G.snd.snap(); KIND[o.kind].init(G, b);
+  G.foe.firstChild.textContent = bossName(G, b); G.foe.hidden = false; G.foe.querySelector('i').style.width = '100%'; G.snd.scene('boss'); G.snd.grow(0); G.shake(6); G.snd.snap(); KIND[o.kind].init(G, b);
 }
 /** 매듭이 다 풀렸다: 그 국면의 처음으로 돌아간다. 마지막에 붙들고 선 뒤로는 되돌리지 않는다 */
 const PHASE = { thrower: [1, .5], keeper: [1, .667, .334], own: [1, .688, .438] };
 export function bossAgain(G) {
   const b = G.boss; if (b.m === 'hold') return; const at = PHASE[b.k].map((u) => Math.round(u * b.max)).filter((h) => h >= b.hp).at(-1) ?? b.max, keep = { k: b.k, max: b.max, hp: at, said: b.said, tip: b.tip, tip2: b.tip2, tip3: b.tip3, again: 1, x: 0, y: G.S.base, t: 0, q: 2, open: 0, hurt: 0, m: '', n: Math.max(1, b.n) };
-  G.objs = G.S.objs = G.objs.filter((q) => !q.lump && !q.boss); if (G.shd) G.shd = null; G.balls.length = 0; G.en.length = 0; G.hint(''); G.boss = keep; G.safe = [G.lock[0] + 60, G.S.base]; G.foe.querySelector('i').style.width = at / b.max * 100 + '%'; KIND[b.k].init(G, keep);
+  G.objs = G.S.objs = G.objs.filter((q) => !q.lump && !q.boss); if (G.shd) G.shd = null; G.balls.length = 0; G.en.length = 0; G.hint(''); G.boss = keep; G.snd.grow(1 - at / b.max); G.safe = [G.lock[0] + 60, G.S.base]; G.foe.querySelector('i').style.width = at / b.max * 100 + '%'; G.foe.firstChild.textContent = bossName(G, keep); KIND[b.k].init(G, keep);
 }
 export const stepBoss = (G, ws) => { const b = G.boss; b.t += ws / 60; b.hurt -= 1 / 60; KIND[b.k].step(G, b, ws / 60); };
 export const drawBoss = (G, r) => KIND[G.boss.k].draw(G, r, G.boss);

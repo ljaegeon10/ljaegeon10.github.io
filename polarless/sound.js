@@ -1,39 +1,56 @@
 // 소리: 배경음과 효과음은 CC0 파일(snd/, 출처는 snd/CREDITS.txt), 윈치 소리와 바람은 그 자리에서 합성한다
+import { STEP, HEAD, TURNS, stage, under, plan, struck, voice } from './lull.js';
 export const LOOP = { title: 114.0842, day: 179.5, glass: 165.63, dusk: 192.544, gear: 80.4, night: 142.6208, nail: 124.6353, boss: 80.5, chase: 77.2261, noon: 72.4, bike: 68.9714, last: 53.7333, dawn: 94.313, self: 77.8194, fall: 40.18, port: 99.7103, ship: 99.7103 };
 /* 곡마다 잰 크기로 맞춘 값: 달리는 곡 -24dB 안팎, 보스와 쫓김은 조금 크게, 결말은 가장 크게 (_dev/mix.js) */
 const LV = { title: 1.33, day: 1.52, glass: 1.21, dusk: 1.24, gear: 1.33, night: 1.53, nail: 1.39, boss: 1.6, chase: 1.63, noon: 1.21, bike: 1.51, last: 1.68, dawn: 1.8, self: 1.46, fall: 1.5, port: 1.19, ship: 1.23 };
 /* 자장가: 곡마다 '도'의 높이(MIDI). 단조 곡은 나란한 장조의 도를 쓴다. 다섯 음만 쓰므로 어디서 울려도 어울린다 */
-export const DO = { title: 72, bike: 72, last: 72, dawn: 72, self: 72, day: 72, glass: 72, gear: 72, dusk: 70, night: 67, nail: 77, boss: 70, chase: 74, noon: 75, fall: 72, port: 72, ship: 72 };
+export const DO = { title: 72, bike: 72, last: 72, dawn: 72, self: 72, day: 72, glass: 72, gear: 72, dusk: 70, night: 67, nail: 77, boss: 75, chase: 74, noon: 75, fall: 72, port: 72, ship: 72 };
 /* 곡 안에서 조가 바뀌면 자장가도 따라간다: [파일의 초, 도] */
-export const TURN = { chase: [[0, 75], [16.03, 67]], nail: [[0, 72], [57.1, 75], [68.35, 66], [79.6, 74], [90.85, 70]] };
+export const TURN = { boss: TURNS, chase: [[0, 75], [16.03, 67]], nail: [[0, 72], [57.1, 75], [68.35, 66], [79.6, 74], [90.85, 70]] };
 export const PHRASE = [[4, 7, 9, 7, 4, 2], [4, 7, 9, 12, 9, 7], [12, 14, 16, 14, 12, 9], [4, 7, 9, 7, 4, 2]];
 /* 박자: 곡마다 [한 걸음(초), 첫 걸음의 자리(파일의 초), 한 마디의 걸음]. _dev/beat.js로 재었다 */
-export const BEAT = { day: [.27273, .392, 8], glass: [.34483, .004, 8], dusk: [.3, .444, 8], gear: [.35714, .041, 8], nail: [.35294, .055, 8], boss: [.3, .106, 8], chase: [.2, .03, 8], noon: [.375, .027, 8], self: [.32258, .077, 6], port: [.25862, .145, 8] };
+export const BEAT = { day: [.27273, .392, 8], glass: [.34483, .004, 8], dusk: [.3, .444, 8], gear: [.35714, .041, 8], nail: [.35294, .055, 8], boss: [.3, .103, 8], chase: [.2, .03, 8], noon: [.375, .027, 8], self: [.32258, .077, 6], port: [.25862, .145, 8] };
 /* 별이 쌓일수록 얹히는 오르골의 길(다섯 음). 둘째 줄은 그림자들이 잠든 동안 */
 const ARP = [0, 7, 9, 12, 14, 12, 9, 7], NAP = [4, 7, 9, 7, 4, 2];
 const FX = 'pin pin2 go go2 cut1 cut2 cut3 boom clang dawn hurt step1 step2 step3 jump land door shut bell tick latch gear zip slow shade radio talk slam wall star chain ui'.split(' ');
 export class Snd {
-  constructor(dir = 'snd/') { this.on = true; this.dir = dir; this.b = {}; this.vm = this.vs = 1; this.rate = 1; this.glow = 0; this.weak = this.nap = false; this.k = 0; }
+  constructor(dir = 'snd/') { this.on = true; this.dir = dir; this.b = {}; this.vm = this.vs = 1; this.rate = 1; this.glow = 0; this.weak = this.nap = false; this.k = 0; this.L = 0; this.ring = []; }
   async buf(n) { if (this.b[n]) return this.b[n]; const r = await fetch(this.dir + n + '.aac'); if (!r.ok) throw new Error(n); const b = await this.c.decodeAudioData(await r.arrayBuffer()); if (n[1] === '_' && n[0] === 'm') this.knit(b, LOOP[n.slice(2)]); return (this.b[n] = b); }
   /** 곡의 끝 40ms를 첫머리 바로 앞의 소리로 넘겨, 되감기는 자리에서 파형이 끊기지 않게 한다 */
   knit(b, end) { const a = Math.round(.4 * b.sampleRate), z = Math.min(b.length, Math.round(end * b.sampleRate)), w = Math.min(a, Math.round(.04 * b.sampleRate)); for (let k = 0; k < b.numberOfChannels; k++) { const d = b.getChannelData(k); for (let i = 1; i <= w; i++) { const u = .5 + .5 * Math.cos(Math.PI * (i - 1) / w); d[z - i] = d[z - i] * (1 - u) + d[a - i] * u; } } }
   /** 배경음 바꾸기: 1.2초에 걸쳐 겹친다. 파일을 못 읽으면 합성 박자로 대신한다. cut을 주면 앞 곡을 뚝 끊고 cut초 뒤에 첫 박부터 바로 울린다 */
   async music(n, cut = 0) {
-    this.want = n; if (!this.c || this.cur === n) return; this.cur = n; const old = this.mu; this.mu = null; const t = this.c.currentTime; if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, cut ? .02 : .45); old.s.stop(t + (cut ? .3 : 2.4)); for (const k in this.b) if (k.startsWith('m_') && k !== 'm_' + n) delete this.b[k]; } if (!n) { this.synth = 0; return; }
-    try { const b = await this.buf('m_' + n); if (this.cur !== n) return; this.synth = 0; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .4; s.loopEnd = Math.round(LOOP[n] * b.sampleRate) / b.sampleRate; const at = Math.max(this.c.currentTime, cut ? t + cut : 0); g.gain.value = 0; if (cut) g.gain.setValueAtTime(LV[n] * .62, at); else g.gain.setTargetAtTime(LV[n] * .62, at, .5); s.connect(g); g.connect(this.mf); s.start(at, .4); this.mu = { s, g, lv: LV[n] * .62, n, at: 0, t: at, r: 1 }; this.mf.frequency.cancelScheduledValues(this.c.currentTime); this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, .1); } catch { if (this.cur === n) this.synth = 1; }
+    this.want = n; if (!this.c || this.cur === n) return; this.cur = n; this.L = 0; this.shed(cut ? .02 : .4); const old = this.mu; this.mu = null; const t = this.c.currentTime; if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, cut ? .02 : .45); old.s.stop(t + (cut ? .3 : 2.4)); for (const k in this.b) if ((k.startsWith('m_') && k !== 'm_' + n) || (k === 'l_boss' && n !== 'boss')) delete this.b[k]; } if (!n) { this.synth = 0; return; }
+    try { const b = await this.buf('m_' + n); if (this.cur !== n) return; this.synth = 0; const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = b; s.loop = true; s.loopStart = .4; s.loopEnd = Math.round(LOOP[n] * b.sampleRate) / b.sampleRate; const at = Math.max(this.c.currentTime, cut ? t + cut : 0); g.gain.value = 0; if (cut) g.gain.setValueAtTime(LV[n] * .62, at); else g.gain.setTargetAtTime(LV[n] * .62, at, .5); s.connect(g); if (n === 'boss') this.nest(g); else g.connect(this.mf); s.start(at, .4); this.mu = { s, g, lv: LV[n] * .62, n, at: 0, t: at, r: 1 }; this.mf.frequency.cancelScheduledValues(this.c.currentTime); this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, .1); } catch { if (this.cur === n) this.synth = 1; }
   }
   /** 세상이 느려지면 배경음도 가라앉는다 */
   /** 곡이 지금 파일의 몇 초를 지나는가. 느려진 만큼도 센다 */
   pos(r) { const q = this.mu; if (!q || !this.c) return 0; const t = this.c.currentTime; q.at += (t - q.t) * q.r; q.t = t; if (r !== undefined) q.r = r; return .4 + q.at % (LOOP[q.n] - .4); }
   /** 지금 이 곡에서 자장가의 '도' */
   root() { const T = TURN[this.cur]; if (!T || this.mu?.n !== this.cur) return DO[this.cur] ?? 72; const p = this.pos(); let d = T[0][1]; for (const [s, v] of T) if (p >= s) d = v; return d; }
-  bend(on) { this.rate = on ? .72 : 1; if (!this.c) return; this.pos(this.rate); const t = this.c.currentTime; this.mf.frequency.setTargetAtTime(this.air(), t, .08); if (this.mu) this.mu.s.playbackRate.setTargetAtTime(on ? .72 : 1, t, .1); }
+  bend(on) { this.rate = on ? .72 : 1; if (!this.c) return; this.pos(this.rate); const t = this.c.currentTime; this.mf.frequency.setTargetAtTime(this.air(), t, .08); if (this.mu) this.mu.s.playbackRate.setTargetAtTime(on ? .72 : 1, t, .1); for (const v of this.ring) if (v.end > t) v.s.playbackRate.setTargetAtTime(v.f * this.rate, t, .1); }
   /** 배경음이 얼마나 트여 있나: 느려지면 잠기고, 그림자가 잠들면 멀어지고, 매듭이 하나 남으면 먹먹해진다 */
   air() { return this.rate < 1 ? 520 : this.nap ? 950 : this.weak ? 2400 : 18000; }
   /** 놀이의 형편: 켜진 별(0..6), 매듭이 하나 남았는가, 그림자들이 잠들었는가. 달라졌을 때만 손댄다 */
   mood(glow, weak, nap) { this.glow = glow; if (weak === this.weak && nap === this.nap) return; this.weak = weak; this.nap = nap; if (this.c && this.mf) this.mf.frequency.setTargetAtTime(this.air(), this.c.currentTime, nap ? .25 : .5); }
   /** 다음 반걸음까지 남은 시간. 음을 여기에 맞추면 곡과 함께 울린다. 막 지났으면 바로 울린다 */
   snap2() { const B = BEAT[this.cur]; if (!B || !this.mu || this.mu.n !== this.cur) return 0; const S = B[0] > .3 ? B[0] / 4 : B[0] / 2, u = (((this.pos() - B[1]) % S) + S) % S; return u < .03 ? 0 : (S - u) / this.mu.r; }
+  /** 보스 곡의 두 갈래: 바탕 곡(dk)과 그 위에 자라는 자장가(lb). 자장가는 제 울림을 따로 가진다 */
+  nest(g) {
+    const c = this.c, dk = c.createGain(), lb = c.createGain(), rv = c.createConvolver(), w = c.createGain(); g.connect(dk); dk.connect(this.mf); rv.buffer = this.rv.buffer; w.gain.value = .4; lb.connect(this.mf); lb.connect(rv); rv.connect(w); w.connect(this.mf); this.nst = { dk, lb, w }; this.gp = -9; this.buf('l_boss').catch(() => {});
+  }
+  shed(tc) { const q = this.nst; if (!q) return; this.nst = null; const t = this.c.currentTime; q.lb.gain.setTargetAtTime(0, t, tc); q.w.gain.setTargetAtTime(0, t, tc); setTimeout(() => { q.lb.disconnect(); q.w.disconnect(); q.dk.disconnect(); }, 2600); }
+  /** 보스가 다친 만큼(0..1) 자장가가 자란다. hit은 지금까지 벤 횟수: 칼질마다 자장가의 다음 음이 울린다 */
+  grow(u, hit) {
+    if (this.want !== 'boss') return; const L = stage(u), q = this.nst; if (q && L !== this.L) q.dk.gain.setTargetAtTime(under(L), this.c.currentTime, .3); this.L = L; const b = this.b.l_boss; if (!hit || !q || !b || !this.mu) return;
+    const m = struck(hit, this.root()), t = this.c.currentTime + this.snap2(); for (const v of [['box', m, .8, 0], ['box', m + 12, .3, .2], ['str', m - 12, .4, -.1]]) this.ring.push(voice(this.c, b, q.lb, v, t, .5, this.rate));
+  }
+  /** 자장가의 다음 0.25초를 건다 */
+  sow() {
+    const q = this.nst, b = this.b.l_boss, c = this.c; if (!q || !b || !this.L || this.mu?.n !== 'boss' || this.mu.r < .5) return; if (this.pl !== this.L) { this.pl = this.L; this.ev = plan(this.L); } const len = LOOP.boss - .4, r = this.mu.r, p = this.pos(), to = p + .25 * r; let from = this.gp > p + 1 ? this.gp - len : this.gp; if (from < p - .4) from = p; this.gp = to;
+    for (const e of this.ev) { let s = HEAD + e.k * STEP; if (s < .4) s = .4; if (s < from) s += len; if (s < from || s >= to) continue; const t = c.currentTime + Math.max(0, s - p) / r, d = e.d * STEP / r; for (const v of e.v) this.ring.push(voice(c, b, q.lb, v, t, d, r)); if (e.hole) { const g = q.dk.gain, z = under(this.L); g.setTargetAtTime(z * .3, Math.max(c.currentTime, t - .02), .03); g.setTargetAtTime(z, t + d - .1, .09); } }
+    if (this.ring.length > 40) this.ring = this.ring.filter((v) => v.end > c.currentTime);
+  }
   /** 별이 켜진 만큼 곡 위에 한 겹씩 얹는다: 하나 방울, 둘 심장, 셋 오르골, 넷 손뼉, 다섯 바닥 음 */
   lay() {
     const q = this.mu, B = q && BEAT[q.n], v = this.glow; if (!B || q.n !== this.cur || (!v && !this.weak && !this.nap)) { this.k = 0; return; } const p = this.pos(), S = B[0], n = B[2], r = q.r; let k = Math.max(this.k, Math.ceil((p - B[1]) / S)); if (k * S + B[1] > p + 3) k = Math.ceil((p - B[1]) / S);
@@ -44,7 +61,7 @@ export class Snd {
     } this.k = k;
   }
   /** 태엽이 풀리듯 멎는다. k: 1 그대로 .. 0 멈춤 */
-  halt(k) { if (!this.c || !this.mu) return; this.pos(Math.max(.04, k)); const t = this.c.currentTime; this.mu.s.playbackRate.setTargetAtTime(Math.max(.04, k), t, .06); this.mu.g.gain.setTargetAtTime(this.mu.lv * Math.min(1, k * 2.2), t, .08); this.mf.frequency.setTargetAtTime(260 + 17700 * k * k, t, .08); if (this.wv) this.wv.gain.setTargetAtTime(.045 * k, t, .1); }
+  halt(k) { if (!this.c || !this.mu) return; if (k < .5) { this.L = 0; this.shed(.1); } this.pos(Math.max(.04, k)); const t = this.c.currentTime; this.mu.s.playbackRate.setTargetAtTime(Math.max(.04, k), t, .06); this.mu.g.gain.setTargetAtTime(this.mu.lv * Math.min(1, k * 2.2), t, .08); this.mf.frequency.setTargetAtTime(260 + 17700 * k * k, t, .08); if (this.wv) this.wv.gain.setTargetAtTime(.045 * k, t, .1); }
   /** 소리 크기 0..1: 배경음, 효과음 */
   vol(m, s) { this.vm = m; this.vs = s; if (!this.c) return; this.mb.gain.value = m; this.m.gain.value = s; }
   /** 오르골 한 음. semi: 도에서 몇 반음 위 */
@@ -85,7 +102,7 @@ export class Snd {
     const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], port: [2100, .06], ship: [95, .07], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
   }
   tick() {
-    const c = this.c; if (!c || c.state !== 'running') return; this.lay(); if (!this.synth) return; if (this.next < c.currentTime) this.next = c.currentTime + .05; const S = 60 / 132 / 4;
+    const c = this.c; if (!c || c.state !== 'running') return; this.lay(); this.sow(); if (!this.synth) return; if (this.next < c.currentTime) this.next = c.currentTime + .05; const S = 60 / 132 / 4;
     while (this.next < c.currentTime + .2) {
       const at = this.next - c.currentTime, q = this.step % 16, bar = Math.floor(this.step / 16) % 4, r = [73.4, 73.4, 58.3, 65.4][bar], hot = this.hot || 0;
       if (this.id === 'day' || this.id === 'dusk' || this.id === 'boss') {

@@ -21,3 +21,6 @@ m_noon   At the end of hope / Emma_MA / https://opengameart.org/content/at-the-e
 Sci-Fi Sounds, 50 RPG sound effects / Kenney / https://opengameart.org/content/sci-fi-sounds , https://opengameart.org/content/50-rpg-sound-effects
 20 Sword Sound Effects / StarNinjas / https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
 Swishes Sound Pack, RPG Sound Pack / artisticdude / https://opengameart.org/content/swishes-sound-pack , https://opengameart.org/content/rpg-sound-pack
+
+보스전 자장가 (l_boss)
+오르골, 현악, 합창, 금관, 못 소리. 이 게임을 위해 직접 합성했다. 바탕 곡 위에서 게임이 실시간으로 한 음씩 연주한다
