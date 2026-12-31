@@ -101,7 +101,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .art-fishing { background: #3a98ad url(art/fishing.jpg) 50% 45% / cover no-repeat; }
 .art-afterschool { background: #2a2f33 url(art/afterschool.jpg) 50% 50% / cover no-repeat; }
 .art-haremware { background: #2c6c80 url(art/haremware.jpg) 50% 20% / cover no-repeat; }
-.art-polarless { background: #24122e url(art/polarless.jpg) 70% 60% / cover no-repeat; image-rendering: pixelated; }
+/* 1400x236 art pixels, shown at whole-number scale so every pixel stays square */
+.art-polarless { background: #14122e url(art/polarless.png) 60% 0 / 2800px 472px no-repeat; image-rendering: pixelated; }
+@media (max-width: 760px) { .art-polarless { background-position-x: 59.4%; } }
+@media (min-width: 3100px) { .art-polarless { background-size: 4200px 708px; } }
 
 /* ---------- Fusefall and Pingstorm: drawn here, the way the games draw themselves */
 .art-fusefall { background: radial-gradient(90% 130% at 72% 112%, #5a2a4c 0%, #1f1646 46%, #0d0e13 88%); }
@@ -353,7 +356,7 @@ function artFor(g) {
   if (g.id === 'diorama') return '<div class="art art-diorama" role="img" aria-label="바다 위 복셀 섬"></div>';
   if (g.id === 'haremware') return '<div class="art art-haremware" role="img" aria-label="조립한 PC와 서버 GPU 네 개 뒤에 모인 동료들"></div>';
   if (g.id === 'afterschool') return '<div class="art art-afterschool" role="img" aria-label="해 질 녘 복셀 섬의 종탑 앞에 선 다섯 클래스"></div>';
-  if (g.id === 'polarless') return '<div class="art art-polarless" role="img" aria-label="멈춘 시계탑 뒤로 큰 해가 걸린 저녁의 도시, 앞 옥상에 웅크린 항성 기술자"></div>';
+  if (g.id === 'polarless') return '<div class="art art-polarless" role="img" aria-label="노을 진 구름 바다 위, 하늘에 박힌 거대한 못에 줄을 걸고 날아가는 항성 기술자"></div>';
   if (g.id === 'fishing') return '<div class="art art-fishing" role="img" aria-label="작은 섬의 부두에서 낚시하는 사람"></div>';
   return '<div class="art art-well"><div class="bricks"></div><div class="shaft"></div><div class="eye"></div><div class="hero-sprite"></div></div>';
 }
