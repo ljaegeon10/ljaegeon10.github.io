@@ -144,7 +144,7 @@ for (const id in SHOTS) PLACES[id] = shot(id);
 /** 한 단계를 구워서 돌려준다. S: { place, W, H, solids: [[x0, x1, 윗면, 종류, 아랫면]] } */
 export function bakePlace(S, view) {
   WH = S.H; V = S.i >= 0 && !S.pro && S.k !== undefined ? S.i % 97 : 0; U = V || S.k === 0 ? (S.k || 0) / Math.max(1, (S.n || 1) - 1) : 0.5; const id = S.place, D = S.ttl ? { ...PLACES[id], ...TTL, haze2: 0, env: (s) => base(s, TTL.env) } : PLACES[id], stack = K.layerStack({ planes: PLANES, near: 0, sky: true, haze: D.haze2 ? { ...D.haze, color: mix(D.haze.color, D.haze2, U) } : D.haze });
-  const stages = ['sky', 'nail', 'far', 'mid'].map((n) => ({ name: n, paint(c) { const L = c.layers[n]; D[n](L, S); if (n === 'far') { const m = MK[S.ch]?.[S.k]; if (m && !S.pro && S.place !== 'dawn') MARK[m](L, D.mk); } if (n === 'mid' && !S.cine) K.bakeOcclusion(L); } }));
+  const stages = ['sky', 'nail', 'far', 'mid'].map((n) => ({ name: n, paint(c) { const L = c.layers[n]; D[n](L, S); if (n === 'far') { const m = MK[S.ch]?.[S.k]; if (m && D.mk && !S.pro && S.place !== 'dawn') MARK[m](L, D.mk); } if (n === 'mid' && !S.cine) K.bakeOcclusion(L); } }));
   stages.push({ name: 'surface', paint(c) { const L = c.layers.surface; if (D.near) { D.near(L, S); return; } S.solids.forEach((s, i) => (S.ttl ? TTL.ground(L, s, i, WH) : ground[id](L, s, i))); K.bakeOcclusion(L); } });
   return { D, S, stack, env: D.env(stack), layers: K.bakeScene({ layers: stack.layers, stages, view, size: [S.W, S.H], seed: 7 }) };
 }

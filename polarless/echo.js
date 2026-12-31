@@ -6,7 +6,7 @@ const pack = (a) => { const b = new Uint8Array(Int16Array.from(a).buffer); let s
 const open = (s) => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return new Int16Array(b.buffer); };
 export const forget = () => { all = {}; try { localStorage.removeItem(KEY); } catch { /* 저장이 막힌 창 */ } };
 /** 단계를 시작할 때: 새 줄을 긋고, 지난 줄이 있으면 꺼낸다 */
-export function echoBegin(G) { G.rec = []; G.recN = 0; G.echo = null; const s = G.save.set.echo !== false && !G.S.boss && book()[G.S.i]; if (s) try { G.echo = open(s); } catch { G.echo = null; } }
+export function echoBegin(G) { G.rec = []; G.recN = 0; G.echo = null; if (G.S.tr) { G.rec = null; return; } const s = G.save.set.echo !== false && !G.S.boss && book()[G.S.i]; if (s) try { G.echo = open(s); } catch { G.echo = null; } }
 export function echoTick(G) { if (G.sim || !G.rec || G.recN++ % STEP || G.rec.length >= MAX * N) return; const p = G.p, o = G.lo || {}, q = p.pin; G.rec.push(Math.round(p.x), Math.round(p.y), Math.max(0, MODE.indexOf(o.mode)) | (p.f < 0 ? 8 : 0) | (o.blue ? 16 : 0), Math.round((o.a || 0) * 1000), q ? Math.round(q.x) : 0, q ? Math.round(q.y) : 0); }
 /** 단계를 마칠 때: 더 빨랐으면 새 길을 남긴다. 지난 기록과 견준 한 줄을 돌려준다 */
 export function echoEnd(G, prev) {

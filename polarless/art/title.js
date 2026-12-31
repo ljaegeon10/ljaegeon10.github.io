@@ -46,33 +46,35 @@ function trails(W, H, por, off) {
 }
 
 const FACE = [
-  '.........h.....hh...........',
-  '.....h...hh...hhh...h.......',
-  '.....hh..hhh.hhwh..hh.......',
-  '..h...hhhhhhhhwwhhhhh..h....',
-  '..hhh.hhhwwhhwwhhhhhhhhh....',
-  '...hhhhhwwhhhwhhhwhhhmhh....',
-  '....hhhwwhhhwwhhwwhhmmhhh...',
-  '.hhhhhhwhhhhwhhhwhhmmhhhh...',
-  '..hhhhhhhhhhhhhhhhhmmhhhh...',
-  '....hhhhhhhhhhdhhhmmhhhdh...',
-  '.hhhhhhhhhhhhddhhhhhhhddh...',
-  '...hhhhhhhVVVVVVVVVVVVVVVV..',
-  '..hhhhhhhVVVVvvEEEEEEEEEEEv.',
-  '...hhhhhdVVVVeEEEEEEEEEEEEv.',
-  '..hhhhhddVVVVVeeeeeeeeeeeV..',
-  '....hhhddhhVVVVVVVVVVVVVV...',
-  '.....hhddssdSSSSSSSSLLSSS...',
-  '......hddskssSSSSSSLLLLSSS..',
-  '.......ddsksssSSSSSLLLSSSSs.',
-  '.......ddsssssSSSSSSSSSSs...',
-  '........dtsssssSSSSSSkkkk...',
-  '........tttsssssSSSSSSSSS...',
-  '........ttttssssssSSSSS.....',
-  '........tttttttsssssss......',
-  '........ttttttttts..........',
-  '........tttttttttt..........',
-  '........tttttttttt..........',
+  '..........h.......h.............',
+  '......h...hhh....hhh...h........',
+  '.......hhh.hhhh.hhhhh.hhh.......',
+  '........hhhhhhhhhhhhhhhhhh......',
+  '...h..hhhhhwwhhhhwwhhhhhhhh.....',
+  '....hhhhwwhhhhwwhhhhwwhhhhhh....',
+  '.....hhhwhhhhwwhhhhhwwhmmhhh....',
+  '.h..hhhhhhwwhhdhhwwhhhhmmmhhh...',
+  '..hhhhhhhwwhhhdhhhwhhhhhmmmhh...',
+  '...hhhhwwhhhddhhhhhhhhdhhmmhhh..',
+  '....hhwhhhddhhhhhhhhdhhhdhmmhhh.',
+  '..hhhhhhhdhhhhddhhhdhhhhdhhmmh..',
+  '...hhhddhhhddddVVVhhVVhhVVhmh...',
+  '.....hhhhhdddddVvEEEhEEEEEEvh...',
+  '.....dhhdddhhddVvEEEEEEEEEEv....',
+  '.....ddhhhhhdSdVVeeeeeeeeev.....',
+  '.....dddhhhdsSsdVVVVVVVVVV......',
+  '......dddhhdsSsdSSSSLLLLSS......',
+  '......hdddddtsSsSSSLLLLSLLL.....',
+  '.......hddddttssSSSSLLSSSLL.....',
+  '........dhddttssSSSSSSSSss......',
+  '.......dd.dhtttssSSSSSSSS.......',
+  '......d....ttttssSSSSSkkk.......',
+  '...........tttttssSSSSSSS.......',
+  '...........ttttttssSSSSS........',
+  '...........tttttttsssSSS........',
+  '...........ttttttttssss.........',
+  '...........ttttttttt............',
+  '..........tttttttttt............',
 ], FP = { h: C.hair[1], w: C.hair[2], d: C.hair[0], m: C.lock[1], t: 0x4a2226, s: C.skin[0], S: C.skin[1], L: C.skin[2], k: 0x5a2c24, V: C.iron[0], v: C.iron[2], e: C.ember[1], E: C.ember[2] };
 /* ---------- 줄을 붙든 사람. 뒤로 누워 버틴다. 키 약 110점 */
 const BIG = new Puppet(290, 176, 180, 158);
@@ -95,8 +97,8 @@ function holder(q) {
   S(-1); P.poly([-31, -56, -5, -50, -5, -46, -32, -51], ir[1]); P.poly([-13, -53, -7, -51.6, -7, -46.6, -13, -48], C.line[2]); P.line(-29, -74, -13, -54, ir[1], 1); P.line(-28, -74, -12, -54, ir[2], 1); P.line(-17, -74, -7, -52, co[3], 1);
   /* 세운 깃: 뒤쪽 */ S(co[0]); P.poly([-39, -93, -33, -95, -28, -84, -20, -76, -36, -76, -40, -84], co[2]); S(-1); P.line(-39, -93, -33, -95, co[3], 1); P.poly([-34, -92, -31, -90, -27, -82, -33, -80], C.line[0]);
   /* 머리: 고개를 들어 못을 본다 */
-  const X = -27, Y = -100; S(-1); { const hw = Math.PI * 1.02; let x = X - 8, y = Y + 1; for (let i = 0; i < 7; i++) { const d = hw + sin(t * 5 - i * .8) * .2 - .1, nx = x + cos(d) * 5.4, ny = y - sin(d) * 5.4 * -1; P.cap(x, y, nx, ny, 3.4 - i * .4, 3 - i * .4, C.hair[i > 3 ? 0 : 1]); if (i < 5) P.line(x, y - 2, nx, ny - 2, C.hair[2], 1); x = nx; y = ny; } }
-  S(co[0]); P.map(FACE, FP, X + 2, Y - 3 + (sin(t * 1.6) > .4 ? 1 : 0), 'eE'); /* 이불 조각 목도리가 목을 감싼다 */ S(co[0]); P.poly([X - 10, Y + 9, X - 2, Y + 11, X + 9, Y + 9, X + 13, Y + 12, X + 12, Y + 18, X + 3, Y + 21, X - 9, Y + 19, X - 12, Y + 14], C.line[1]); S(-1); P.poly([X - 3, Y + 11, X + 4, Y + 10.4, X + 3, Y + 21, X - 4, Y + 20], C.quilt[1]); P.poly([X + 9, Y + 9, X + 13, Y + 12, X + 12, Y + 18, X + 8, Y + 19], C.line[2]); P.line(X - 11, Y + 15, X + 2, Y + 16, mix(C.line[0], co[0], .4), 1); P.line(X + 2, Y + 16, X + 12, Y + 13, mix(C.line[0], co[0], .4), 1); S(co[0]); const ws = (n, a) => rnd(sin(t * 5.4 - n) * a); S(-1); for (const [y, l, n, c] of [[-10, 5, 0, 1], [-5, 7, 1, 1], [-1, 9, 2, 0], [4, 6, 3, 0]]) P.poly([X - 11, Y + y - 2, X - 11, Y + y + 3, X - 13 - l, Y + y - 1 + ws(n, 1.6)], C.hair[c]);
+  const X = -27, Y = -100; S(-1); { const hw = Math.PI * 1.02; let x = X - 7, y = Y - 3; /* 머리를 묶은 자리 */ for (let i = 0; i < 8; i++) { const d = hw + sin(t * 5 - i * .8) * .2 - .1, nx = x + cos(d) * 5.4, ny = y - sin(d) * 5.4 * -1; P.cap(x, y, nx, ny, 3.4 - i * .4, 3 - i * .4, C.hair[i > 3 ? 0 : 1]); if (i < 5) P.line(x, y - 2, nx, ny - 2, C.hair[2], 1); x = nx; y = ny; } }
+  S(co[0]); P.map(FACE, FP, X + 2, Y - 2 + (sin(t * 1.6) > .4 ? 1 : 0), 'eE'); /* 이불 조각 목도리가 목을 감싼다 */ S(co[0]); P.poly([X - 10, Y + 9, X - 2, Y + 11, X + 9, Y + 9, X + 13, Y + 12, X + 12, Y + 18, X + 3, Y + 21, X - 9, Y + 19, X - 12, Y + 14], C.line[1]); S(-1); P.poly([X - 3, Y + 11, X + 4, Y + 10.4, X + 3, Y + 21, X - 4, Y + 20], C.quilt[1]); P.poly([X + 9, Y + 9, X + 13, Y + 12, X + 12, Y + 18, X + 8, Y + 19], C.line[2]); P.line(X - 11, Y + 15, X + 2, Y + 16, mix(C.line[0], co[0], .4), 1); P.line(X + 2, Y + 16, X + 12, Y + 13, mix(C.line[0], co[0], .4), 1); S(co[0]); S(-1); P.line(X - 9, Y - 5, X - 9, Y, C.line[1], 1); P.line(X - 8, Y - 5, X - 8, Y, C.line[2], 1);
   /* 가까운 팔 */ { const J = joint(-27, -75, h2x, h2y, 21, 21, 1); S(co[0]); P.cap(-28, -76, J[0], J[1], 7, 5.4, co[2]); P.cap(J[0], J[1], J[2] - 4, J[3], 5.2, 4.4, co[1]); P.cap(J[2] - 6, J[3], J[2] - 4, J[3], 4.8, 4.8, ir[1]); P.cap(J[2] - 1, J[3], J[2] + 2, J[3], 4.8, 4.4, C.skin[0]); S(-1); for (const d of [-1, 1, 3]) P.line(J[2] + d, J[3] - 3, J[2] + d, J[3] + 3, mix(C.skin[0], co[0], .5), 1); P.line(-31, -81, -20, -79, co[3], 1); }
   /* 뒤에서 오는 해: 왼쪽과 위 가장자리만 탄다. 오른쪽에는 밤이 얇게 묻는다 */
   { const { w, h, c, em } = P, s = c.slice(); for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const k = y * w + x; if (s[k] < 0 || em[k]) continue; const l1 = s[k - 1] < 0, l2 = s[k - 2] < 0, u = s[k - w] < 0, r1 = s[k + 1] < 0; if (l1) c[k] = mix(c[k], 0xffc878, .92); else if (l2) c[k] = mix(c[k], 0xf47c44, .62); else if (u) c[k] = mix(c[k], x < P.ox ? 0xffa256 : 0xd8a48a, .62); else if (r1) c[k] = mix(c[k], 0x7f96b4, .34); } }

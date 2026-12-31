@@ -18,11 +18,11 @@ const embers = (G, x, y, n, sp, v) => { const p = G.p, a0 = Math.atan2(p.y - 24 
 
 /* ---------- 하유진: 던진 덩어리에 못을 박아 되돌려 준다 */
 const thrower = {
-  init(G, b) { b.x = b.x0 = G.lock[1] - 96; b.f = -1; b.wind = 0; b.open = 0; b.stun = 0; b.q = 1.6; b.lumps = 0; if (!b.again) say(G, '“그늘로! 그늘로 가!”', 3); },
+  init(G, b) { b.x = b.x0 = G.lock[1] - 96; b.f = -1; b.wind = 0; b.open = 0; b.stun = 0; b.q = 1.6; b.lumps = 0; if (!b.again) say(G, '“*그늘로!* 그늘로 *가!*”', 3); },
   step(G, b, DT) {
     const p = G.p, S = G.S, rage = b.hp <= b.max / 2, cx = b.x + b.f * 1, cy = b.y - 80 + (b.stun > 0 ? 9 : 0); b.stun -= DT; b.q -= DT; b.f = p.x < b.x ? -1 : 1; if (b.stun > 0 && b.took >= 2 && b.hurt < 0.3) { b.stun = 0; b.took = 0; b.q = 0.8; b.jump = 0.001; b.jx = b.x; b.tx = b.x > (G.lock[0] + G.lock[1]) / 2 ? G.lock[0] + 96 : G.lock[1] - 96; G.snd.fx('go', .7, .6); G.ring(b.x, b.y - 80, 0xff8c2e, 70); if (Math.abs(p.x - b.x) < 60) { p.vx = (p.x < b.x ? -1 : 1) * 260; p.vy = -160; } }
     if (b.jump) { b.jump += DT; const k = Math.min(1, b.jump / 0.8); b.x = b.jx + (b.tx - b.jx) * k; b.y = S.base - sin(k * PI) * 96; if (k >= 1) { b.jump = 0; b.y = S.base; G.shake(9); G.snd.fx('slam', .8); G.dust(b.x, S.base, 16); if (Math.abs(p.x - b.x) < 40 && p.y > S.base - 30) G.hurt(1, sgn(p.x - b.x) || 1); b.q = 0.9; } }
-    if (b.two > 0) { if (b.stun > 0 || b.jump) b.two = 0; else if ((b.two -= DT) <= 0) { b.wind = 0; b.after = 0.35; toss(G, b, p.x + (p.x < b.x ? -1 : 1) * 120, 1.7); if (!b.tip3) { b.tip3 = 1; say(G, '“하나로는 안 되겠어. 둘 다 이리 와!”', 3); } } } /* 반쯤 지나면 물러설 자리에도 던진다 */
+    if (b.two > 0) { if (b.stun > 0 || b.jump) b.two = 0; else if ((b.two -= DT) <= 0) { b.wind = 0; b.after = 0.35; toss(G, b, p.x + (p.x < b.x ? -1 : 1) * 120, 1.7); if (!b.tip3) { b.tip3 = 1; say(G, '“하나로는 안 되겠어. +둘 다+ 이리 와!”', 3); } } } /* 반쯤 지나면 물러설 자리에도 던진다 */
     b.open += ((b.stun > 0 ? 1 : 0) - b.open) * 0.12;
     const want = b.stun > 0 ? 0.6 : b.m ? (b.q > 0.12 ? 0 : 1) : b.after > 0 ? 1 : 0.15; b.after = (b.after || 0) - DT; b.wind += (want - b.wind) * (want > b.wind ? 0.4 : 0.12);
     if (!b.m && b.q < 0 && b.stun <= 0 && !b.jump) { b.n++; b.m = b.n % 3 === 0 ? 'fan' : 'lump'; b.q = b.m === 'lump' ? 0.75 : 0.55; G.snd.tone(110, .5, .2, 'sawtooth', 0, 70); }
@@ -47,18 +47,18 @@ const thrower = {
     const P = G.G, t = G.t, f = r.fx; P.clear(); M.thrower(P, { t, face: b.f, wind: b.wind, open: b.open, stun: b.stun > 0 ? 1 : 0 }); paint(G, r, b, P); if (b.m === 'lump' && P.throwAt) lump(r, b.x + P.throwAt[0], b.y + P.throwAt[1], 13, t * 3, t);
     for (const q of G.objs) if (q.lump) { lump(r, q.x, q.y, q.r, q.a, t); if (!q.back && !q.held) { f.style({ blend: 'add', lit: false, gain: 1, z: .3 }); f.ring(q.x, q.y, 19 + 2 * sin(t * 9), 1, 0xfff3e2, .8); } }
   },
-  out(G) { return has(G, '하루') ? ['“하루는… 그늘에 닿았나요.”', '닿았다. 살았다고 적혀 있었다.'] : ['“하루는… 그늘에 닿았나요.”', '대답할 말을 찾지 못했다.']; },
+  out(G) { return has(G, '하루') ? ['“하루는… ~그늘에 닿았나요.~”', '닿았다. +살았다+고 적혀 있었다.'] : ['“하루는… ~그늘에 닿았나요.~”', '대답할 말을 찾지 못했다.']; },
 };
 function lump(r, x, y, R, a, t) { const B = r.batch, f = r.fx, g = K.R.VIOLET; B.style(lump.st || (lump.st = K.makeStyle({ z: .385, occ: 0, emis: 0, outline: null, shade: 'flat' }))); const p = []; for (let i = 0; i < 8; i++) { const b = a + i * TAU / 8, q = R * (0.82 + 0.3 * hash1(i, 5)); p.push([x + cos(b) * q, y + sin(b) * q]); } for (let i = 0; i < 8; i++) { const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % 8], l = clamp(Math.round(4 - 3.4 * sin(a + (i + .5) * TAU / 8)), 1, 9); B.quad(x, y, x0, y0, x1, y1, x, y, g[l]); } f.style({ blend: 'add', lit: false, gain: 1, z: .37 }); f.glow(x, y, R + 9, 0xff7a2a, .35, 2); for (let i = 0; i < 3; i++) { const [x0, y0] = p[i * 2]; f.line(x, y, x0, y0, 1, 0xffd070, .8); } r.addLight({ x, y, radius: 70, color: [1, .5, .2], intensity: .7, soft: true }); }
 
 /* ---------- 서기범: 도는 바늘을 피하고, 태엽 둘을 감아 시계를 세운다 */
 const HAND = 168;
 const keeper = {
-  init(G, b) { const c = (G.lock[0] + G.lock[1]) / 2, S = G.S; b.x = c; b.a = PI * 0.75; b.open = 0; b.f = -1; b.py = S.base - 112; b.waves = []; b.dir = 1; b.flip = 0; b.ft = 6; b.stopped = 0; b.gate = 0; for (const [i, s] of [[0, -1], [1, 1]]) G.objs.push({ k: 'W', x: c + s * (G.lock[1] - G.lock[0] - 150) / 2, y: S.base - 108, id: 'boss' + i, turns: 1.6, hold: 4.2, v: 0, a: 0, sh: 0, boss: 1 }); if (!b.again) say(G, '“은수야, 계단으로. 숫자 세면서 내려가.”', 3.6); },
+  init(G, b) { const c = (G.lock[0] + G.lock[1]) / 2, S = G.S; b.x = c; b.a = PI * 0.75; b.open = 0; b.f = -1; b.py = S.base - 112; b.waves = []; b.dir = 1; b.flip = 0; b.ft = 6; b.stopped = 0; b.gate = 0; for (const [i, s] of [[0, -1], [1, 1]]) G.objs.push({ k: 'W', x: c + s * (G.lock[1] - G.lock[0] - 150) / 2, y: S.base - 108, id: 'boss' + i, turns: 1.6, hold: 4.2, v: 0, a: 0, sh: 0, boss: 1 }); if (!b.again) say(G, '“은수야, +계단으로.+ 숫자 세면서 내려가.”', 3.6); },
   step(G, b, DT) {
     const p = G.p, S = G.S, hard = 1 - b.hp / b.max, v0 = G.link.boss0 || 0, v1 = G.link.boss1 || 0, both = Math.min(v0, v1) > 0, full = Math.max(v0, v1) > .97 && Math.min(v0, v1) > .22; b.f = p.x < b.x ? -1 : 1;
     if (full && !b.stopped && !(b.cool > 0)) { b.stopped = 1; b.took = 0; G.snd.fx('latch', 1, .7); G.snd.fx('bell', .8, .6); G.shake(6); G.ring(b.x, b.py, 0xffd676, 90); if (!b.tip2) { b.tip2 = 1; G.hint('시계가 멈췄다. 시계판이 열린 동안 벤다'); G.hintT = 3; } } b.cool = (b.cool || 0) - DT; if (!both) b.stopped = 0; if (b.took >= 3 && b.hurt < 0.3 && b.open > .3) { b.took = 0; if (b.stopped) { b.stopped = 0; b.cool = 1.5; for (const q of G.objs) if (q.boss) q.v = 0; if (G.shd) { G.shd.o.sh = 0; G.shd = null; } G.snd.fx('shut', .8); } }
-    if (hard > .3 && !b.stopped) { if (b.flip > 0) { if ((b.flip -= DT) <= 0) { b.dir = -b.dir; b.ft = hard > .6 ? 4.6 : 7; G.snd.fx('go2', .9, .7); if (!b.tip3) { b.tip3 = 1; say(G, '“돌아가. 걔가 계단에 있던 때로.”', 3.4); } } } else if ((b.ft -= DT) <= 0) { b.flip = 0.7; G.snd.fx('latch', .9, .6); G.shake(3); } } /* 바늘이 덜컥 멎으면, 거꾸로 돈다 */
+    if (hard > .3 && !b.stopped) { if (b.flip > 0) { if ((b.flip -= DT) <= 0) { b.dir = -b.dir; b.ft = hard > .6 ? 4.6 : 7; G.snd.fx('go2', .9, .7); if (!b.tip3) { b.tip3 = 1; say(G, '“*돌아가.* 걔가 계단에 있던 때로.”', 3.4); } } } else if ((b.ft -= DT) <= 0) { b.flip = 0.7; G.snd.fx('latch', .9, .6); G.shake(3); } } /* 바늘이 덜컥 멎으면, 거꾸로 돈다 */
     const sp = (0.95 + hard * 0.75) * (b.stopped || b.flip > 0 ? 0 : b.dir), a0 = b.a; b.a += sp * DT; const top = Math.floor((b.a + PI / 2) / TAU) !== Math.floor((a0 + PI / 2) / TAU);
     if (top) { G.snd.fx('bell', .7, .8); G.shake(3); b.n++; if (b.n === 1) { G.hint('벽의 톱니 둘을 다 감으면 시계가 멈춘다. 하나는 그림자에게 맡겨도 된다'); G.hintT = 6; } for (const s of [-1, 1]) b.waves.push({ x: b.x + s * 20, s, t: 0 }); if (hard > .4 && G.en.length < 2) { const s = b.n & 1 ? 1 : -1; G.en.push({ k: 'guard', x: b.x + s * 210, y: S.base, s: S.solids.at(-1), f: -s, t: 0, w: 0, i: 2, sum: 1 }); } }
     const open = b.stopped; b.open += ((open ? 1 : 0) - b.open) * 0.14; if (Math.floor(b.a * 6 / PI) !== Math.floor(a0 * 6 / PI)) G.snd.fx('tick', .35, .8);
@@ -73,20 +73,20 @@ const keeper = {
     const jt = b.flip > 0 ? .035 * sgn(sin(t * 70)) : 0, ax = cos(b.a + jt), ay = sin(b.a + jt), hot = b.stopped ? 0x9c8078 : b.flip > 0 ? 0xfff3e2 : 0xff8c2e, sx = cos(b.a / 12), sy = sin(b.a / 12); B.style(G.rd); B.line(b.x + ax * 26, b.py + ay * 26, b.x + ax * HAND, b.py + ay * HAND, 7, 0x120c18); B.style(G.rs); B.line(b.x + ax * 28, b.py + ay * 28, b.x + ax * (HAND - 2), b.py + ay * (HAND - 2), 3, hot); f.style({ blend: 'add', lit: false, gain: 1, z: 0 }); if (!b.stopped) for (let i = 1; i < 6; i++) { const a = b.a - i * .05 * b.dir; f.line(b.x + cos(a) * 60, b.py + sin(a) * 60, b.x + cos(a) * HAND, b.py + sin(a) * HAND, 2, 0xff7a2a, .22 - i * .035); } f.line(b.x, b.py, b.x + sx * 60, b.py + sy * 60, 2, 0xffd676, .4); r.addLight({ x: b.x + ax * 120, y: b.py + ay * 120, radius: 80, color: [1, .5, .2], intensity: b.stopped ? .1 : .6, soft: true });
     for (const w of b.waves) { const h = 13 + 3 * sin(w.t * 30); f.quad(w.x - 5, G.S.base, w.x + 5, G.S.base, w.x + w.s * 3, G.S.base - h, w.x + w.s * 3, G.S.base - h, 0xffb464, .9); f.quad(w.x - w.s * 18, G.S.base, w.x, G.S.base, w.x, G.S.base - h * .5, w.x, G.S.base - h * .5, 0xff7a2a, .5); r.addLight({ x: w.x, y: G.S.base - 8, radius: 40, color: [1, .5, .2], intensity: .5, soft: true }); }
   },
-  out(G) { G.objs = G.S.objs = G.objs.filter((q) => !q.boss); return has(G, '서은수') ? ['“아이가… 다 내려왔습니까.”', '내려왔다. 숫자를 다 세면서.'] : ['“아이가… 다 내려왔습니까.”', '시계만 대답 대신 한 번 울렸다.']; },
+  out(G) { G.objs = G.S.objs = G.objs.filter((q) => !q.boss); return has(G, '서은수') ? ['“아이가… ~다 내려왔습니까.~”', '내려왔다. 숫자를 +다 세면서.+'] : ['“아이가… ~다 내려왔습니까.~”', '시계만 대답 대신 한 번 울렸다.']; },
 };
 
 /* ---------- 온지평, 32세: 내가 하는 대로 한다. 끝에는 싸우지 않는다 */
 const own = {
-  init(G, b) { b.x = G.lock[1] - 130; b.vx = b.vy = 0; b.f = -1; b.m = 'stand'; b.q = 1.6; b.k2 = 0; b.path = []; b.echo = null; b.tr = []; b.said = b.said || 0; b.on = 1; b.took = b.must = 0; b.ph0 = b.hp > 11 ? 0 : b.hp > 7 ? 1 : 2; if (!b.again) say(G, '“…누구야.”', 2.6); },
+  init(G, b) { b.x = G.lock[1] - 130; b.vx = b.vy = 0; b.f = -1; b.m = 'stand'; b.q = 1.6; b.k2 = 0; b.path = []; b.echo = null; b.tr = []; b.said = b.said || 0; b.on = 1; b.took = b.must = 0; b.ph0 = b.hp > 11 ? 0 : b.hp > 7 ? 1 : 2; if (!b.again) say(G, '“…+누구야.+”', 2.6); },
   step(G, b, DT) {
     const p = G.p, S = G.S, [l0, l1] = G.lock, far = p.x - b.x, ph = b.hp > 11 ? 0 : b.hp > 7 ? 1 : 2; b.q -= DT; b.path.push([p.x, p.y, p.f, slashing(p) ? 1 : 0, p.pin ? [p.pin.x, p.pin.y] : 0, p.on, p.vx, p.vy, p.k]); if (b.path.length > 100) b.path.shift(); if (b.tr.length > 12 || (b.m !== 'dash' && b.m !== 'spin')) b.tr.shift();
-    const L = [[12, '“놓으면 떨어져.”'], [8, '“하루만 더. 하루만.”'], [5, '“그 손, 너도 못 펴잖아.”']]; if (b.said < 3 && b.hp <= L[b.said][0]) { say(G, L[b.said][1], 3.4); b.said++; }
+    const L = [[12, '“*놓으면 떨어져.*”'], [8, '“하루만 더. ~하루만.~”'], [5, '“그 손, *너도 못 펴잖아.*”']]; if (b.said < 3 && b.hp <= L[b.said][0]) { say(G, L[b.said][1], 3.4); b.said++; }
     if (b.hp <= 2 && b.m !== 'hold') { b.m = 'hold'; b.echo = null; b.hold = 0; G.foe.hidden = true; G.balls.length = G.en.length = 0; G.snd.music('last'); G.shake(6); b.tx = (l0 + l1) / 2; }
     if (b.m === 'hold') { // 막지도 않는다. 붙들고 있을 뿐이다
       if (b.y < S.base) { b.vy += 900 * DT; b.y = Math.min(S.base, b.y + b.vy * DT); } b.f = 1; b.on = b.y >= S.base; b.hold += DT; if (b.on && Math.abs(b.tx - b.x) > 3) { b.f = sgn(b.tx - b.x); b.x += b.f * 70 * DT; b.k2 += 70 * DT / 62; b.walk = 1; } else b.walk = 0; b.core = null;
       if (b.hold > 1.2 && !b.h1) { b.h1 = 1; G.say('더는 막지 않는다. 줄만 붙들고 있다.', 0, 4); } if (slashing(p) && Math.hypot(p.x - b.x, p.y - b.y) < 30 && b.hurt <= 0) { b.hurt = 0.6; G.snd.tone(330, .8, .12, 'sine'); G.ring(b.x, b.y - 24, 0x8fd3f7, 24); if (!b.h2) { b.h2 = 1; G.say('베어지지 않는다.', 0, 2.6); } p.fly = 0; }
-      if (b.hold > 4 && !b.walk) G.hint('곁에 가서 선다'); if (!b.walk && p.on && !p.pin && Math.abs(p.x - b.x) < 30 && Math.abs(p.vx) < 60) { b.near = (b.near || 0) + DT; if (b.near > 0.35 && !b.h3) { b.h3 = 1; G.hint(''); G.say('“이제 내가 들게.”', 0, 3); G.snd.beat(); } if (b.near > 2.2) G.bossOut(); } else if (!b.h3) b.near = 0; else if ((b.near += DT) > 2.2) G.bossOut(); return;
+      if (b.hold > 4 && !b.walk) G.hint('곁에 가서 선다'); if (!b.walk && p.on && !p.pin && Math.abs(p.x - b.x) < 30 && Math.abs(p.vx) < 60) { b.near = (b.near || 0) + DT; if (b.near > 0.35 && !b.h3) { b.h3 = 1; G.hint(''); G.say('“이제 +내가 들게.+”', 0, 3); G.snd.beat(); } if (b.near > 2.2) G.bossOut(); } else if (!b.h3) b.near = 0; else if ((b.near += DT) > 2.2) G.bossOut(); return;
     }
     /* 두 대를 맞거나 국면이 바뀌면 못을 박고 건너편으로 물러난다. 바뀐 국면은 새 기술부터 보여 준다 */
     if (b.m === 'rest' && b.hurt < .32 && (b.took >= 2 || ph > b.ph0)) { if (ph > b.ph0) { b.ph0 = ph; b.must = 1; } b.took = 0; b.m = 'flee'; b.q = b.q0 = .62; b.x0 = b.x; b.y0 = b.y; b.tx = p.x < (l0 + l1) / 2 ? l1 - 84 : l0 + 84; if (Math.abs(b.tx - b.x) < 60) b.tx = (l0 + l1) / 2; b.px = (b.x + b.tx) / 2; b.py = S.base - 190; b.f = sgn(b.tx - b.x) || 1; b.vx = b.vy = 0; G.snd.pin(); G.snd.fx('go2', .7, .8); G.ring(b.x, b.y - 26, 0xff8c2e, 40); }
@@ -135,3 +135,5 @@ export function bossAgain(G) {
 export const stepBoss = (G, ws) => { const b = G.boss; b.t += ws / 60; b.hurt -= 1 / 60; KIND[b.k].step(G, b, ws / 60); };
 export const drawBoss = (G, r) => KIND[G.boss.k].draw(G, r, G.boss);
 export const bossWords = (G, b) => KIND[b.k].out(G, b);
+/** 말풍선 꼬리가 가리킬 자리: 상대의 머리 위 */
+export const bossHead = (G, b) => [b.x, b.k === 'own' ? b.y - 60 : b.k === 'keeper' ? G.S.base - 92 : (b.y || G.S.base) - 104];
