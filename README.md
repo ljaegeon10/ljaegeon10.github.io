@@ -30,5 +30,5 @@ https://ljaegeon10.github.io/haremware/ : 웨이퍼에서 PC 부품을 뽑아 �
 ## 폴라리스 (`polarless/`)
 
 https://ljaegeon10.github.io/polarless/ : 자전이 멈춘 행성을 가로지르는 횡스크롤 액션 플랫포머입니다. 여덟 장, 79단계가 있습니다.
-`stages.js`에 단계 지도와 대사가(짧은 글로 적고 `build()`가 풀어 줍니다), `objs.js`에 톱니, 문, 종 같은 장치가, `game.js`에 조작, 적, 화면, 저장이, `bosses.js`에 큰 그림자 셋이, `story.js`에 첫 장면이, `names.js`에 이름표 글이, `pad.js`에 게임패드가, `echo.js`에 지난 기록의 그림자가, `sound.js`에 소리 재생이 있습니다. `art/`는 배경과 인물을 코드로 그리는 부분입니다.
-그림은 [pixelcore](https://github.com/xikhar/pixelcore)(MIT, `engine/`)로 그립니다. 주제곡 여덟은 이 게임을 위해 새로 썼고, 나머지 음악과 효과음은 CC0입니다. 출처는 [`polarless/snd/CREDITS.txt`](polarless/snd/CREDITS.txt)에 있습니다. 진행은 브라우저(`localStorage`의 `polarless1`, 지난 길은 `polarless1_e`)에 저장됩니다.
+`stages.js`에 단계 지도와 대사가(짧은 글로 적고 `build()`가 풀어 줍니다), `objs.js`에 톱니, 문, 종 같은 장치가, `game.js`에 조작, 적, 화면이, `bosses.js`에 큰 그림자 셋이, `story.js`에 첫 장면이, `names.js`에 이름표 글이, `pad.js`에 게임패드가, `echo.js`에 지난 기록의 그림자가, `level.js`에 난이도와 그림자 이름이, `touch.js`와 `hands.js`에 화면 버튼과 마우스·손가락 섞어 쓰기가, `save.js`에 저장이, `sound.js`에 소리 재생이 있습니다. `art/`는 배경과 인물을 코드로 그리는 부분입니다.
+그림은 [pixelcore](https://github.com/xikhar/pixelcore)(MIT, `engine/`)로 그립니다. 주제곡 여덟은 이 게임을 위해 새로 썼고, 나머지 음악과 효과음은 CC0입니다. 출처는 [`polarless/snd/CREDITS.txt`](polarless/snd/CREDITS.txt)에 있습니다. 진행은 로그인하면 계정별 파일(STEMRUSH 서버의 `game_saves/<계정>/polarless.json`)에, 로그인하지 않으면 브라우저(`localStorage`의 `polarless1`)에 저장됩니다(`save.js`). 지난 길(`polarless1_e`)은 커서 브라우저에만 둡니다.

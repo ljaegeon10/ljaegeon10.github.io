@@ -1,5 +1,6 @@
 // 처음 화면: 첫 입력이 못을 박는다(그 입력으로 전체 화면도 켠다). 메뉴는 화살표, 마우스, 게임패드 모두로 고른다
 import { LOGO, LAY, logo } from './art/title.js';
+import { settle } from './save.js';
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h) e.innerHTML = h; return e; }, wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const INK = '#0c162b', ring = (u) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1], [0, 2]].map(([x, y]) => `calc(${u}*${x}) calc(${u}*${y}) 0 ${INK}`).join(','), edge = (u) => `0 ${u} 0 ${INK}`;
 /* --px = 게임의 점 하나. 처음 화면의 글자와 여백은 모두 그 점의 배수다 */
@@ -13,7 +14,7 @@ export const FRONT = `
 .pl .main .any{position:absolute;left:calc(var(--mx,40)*var(--px));top:calc(var(--my,140)*var(--px));min-height:0;padding:0;display:block;text-align:left;background:none;color:#fff3e2;font-size:inherit;line-height:inherit;text-shadow:inherit;outline:0}.pl .main .any span{animation:plany 1.4s steps(1) infinite}.pl .main .any small{display:block;margin-top:calc(4*var(--px));font-size:inherit;color:#8fa3bf}@keyframes plany{0%,64%{opacity:1}65%,100%{opacity:.25}}
 .pl .main.gate{cursor:pointer}.pl .main.gate :is(.list,.desc,.warn),.pl .main.busy .any{visibility:hidden}
 .pl .main .warn{position:absolute;right:calc(10*var(--px));top:calc(10*var(--px));width:min(300px,60%);font-size:14px;line-height:1.55;text-shadow:none}
-.pl.touch .main .list :is(button,a){min-height:max(44px,calc(16*var(--px)));display:inline-flex;align-items:center}.pl.touch:not(.por) .main .list,.pl.por .main .list{grid-template-rows:repeat(4,auto);grid-auto-flow:column}
+.pl.touch .main .list :is(button,a){min-height:max(44px,calc(16*var(--px)));display:inline-flex;align-items:center}.pl.touch:not(.por) .main .list,.pl.por .main .list{grid-template-rows:repeat(4,auto);grid-auto-flow:column}@media(max-height:430px){.pl.touch:not(.por) .main .list{grid-template-rows:repeat(3,auto);column-gap:calc(16*var(--px))}}
 .pl.por .main :is(.list,.any){top:calc(var(--ch) + 14px);left:calc(26*var(--px))}.pl.por .main .desc{top:calc(var(--ch) - 24*var(--px));bottom:auto;left:calc(26*var(--px))}
 .pl .ov.wide{background:#160b22ee}.pl .ov:not(.main) h2{font:400 36px/1.35 Galmuri11,"IBM Plex Sans KR",sans-serif}
 .pl .ov:not(.main) .row{flex-direction:column;gap:0;align-items:flex-start}.pl .ov:not(.main) :is(.row,.back) :is(button,a),.pl .ov:not(.main)>button{background:none;color:#e0b9ae;font-size:18px;min-height:40px;padding:4px 10px 4px 0}.pl .ov:not(.main) :is(.row :is(button,a),>button):is(:hover,:focus){color:#fff3e2}
@@ -53,7 +54,7 @@ export function gate(G, v, dawn, first) {
   const h1 = v.firstChild, a = el('button', 'any', `<span>${G.touch ? '화면을 누르세요' : '아무 키나 누르세요'}</span>${wantFull(G) ? '<small>전체 화면으로 시작합니다</small>' : ''}`); a.type = 'button'; v.classList.add('gate'); v.append(a);
   const key = (e) => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || SKIP.test(e.key)) return; e.preventDefault(); open(); }, open = async () => {
     if (!v.isConnected) removeEventListener('keydown', key, true); if (!G.shut || !v.isConnected) return; G.shut = 0; removeEventListener('keydown', key, true); v.classList.add('busy'); G.snd.start(); if (wantFull(G)) { await goFull(G); await wait(60); } if (G.off()) await G.remake();
-    a.remove(); await strike(G, h1, dawn); v.classList.remove('gate', 'busy'); first()?.focus({ preventScroll: true });
+    a.remove(); await strike(G, h1, dawn); v.classList.remove('gate', 'busy'); first()?.focus({ preventScroll: true }); settle(G);
   };
   G.open = open; addEventListener('keydown', key, true); v.addEventListener('click', open);
 }
@@ -70,6 +71,7 @@ async function strike(G, h1, dawn) {
 
 /* ---------- 고르기: 화살표와 게임패드가 함께 쓴다 */
 export function nav(G, dx, dy) {
+  if (document.querySelector('.acct-back')) return;
   const ov = G.ov?.isConnected ? G.ov : G.host.querySelector('.ov'); if (!ov || ov.classList.contains('gate')) return; const L = [...ov.querySelectorAll('button,a,input')].filter((e) => e.getClientRects().length), A = document.activeElement, a = L.includes(A) ? A : ov.querySelector('.on'); if (!a) { L[0]?.focus(); return; }
   const c = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top + r.height / 2]; }, [x, y] = c(a); let best = null, bd = 1e9, far = null, fd = -1;
   for (const e of L) { if (e === a) continue; const [X, Y] = c(e), m = dx ? (X - x) * dx : (Y - y) * dy, s = dx ? Math.abs(Y - y) : Math.abs(X - x); if (m > 4) { if (m + s * 3 < bd) { bd = m + s * 3; best = e; } } else if (dy && -m > fd && s < 60) { fd = -m; far = e; } }

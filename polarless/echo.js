@@ -1,10 +1,13 @@
 // 어제의 나: 단계마다 가장 빨랐던 길을 적어 두었다가, 다음에 올 때 그림자로 함께 달리게 한다
 import * as M from './art/people.js';
-const KEY = 'polarless1_e', STEP = 5, HZ = 60 / STEP, N = 6, MAX = HZ * 150, MODE = ['idle', 'run', 'jump', 'fall', 'swing', 'slash', 'throw', 'kneel'], TAU = Math.PI * 2;
-let all = null; const book = () => { if (!all) { try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { all = {}; } } return all; };
+const BASE = 'polarless1_e', STEP = 5, HZ = 60 / STEP, N = 6, MAX = HZ * 150, MODE = ['idle', 'run', 'jump', 'fall', 'swing', 'slash', 'throw', 'kneel'], TAU = Math.PI * 2;
+let KEY = BASE, all = null; const book = () => { if (!all) { try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { all = {}; } } return all; };
 const pack = (a) => { const b = new Uint8Array(Int16Array.from(a).buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
 const open = (s) => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return new Int16Array(b.buffer); };
-export const forget = () => { all = {}; try { localStorage.removeItem(KEY); } catch { /* 저장이 막힌 창 */ } };
+export const forget = (guest) => { if (!guest || KEY === BASE) all = {}; try { localStorage.removeItem(guest ? BASE : KEY); } catch { /* 저장이 막힌 창 */ } };
+/** 계정마다 따로 적는다. 이 브라우저에서 하던 것을 계정으로 옮길 때는 길도 옮긴다 */
+export const bookOf = (who) => { KEY = who ? BASE + '.' + who : BASE; all = null; };
+export const bookTo = () => { if (KEY === BASE) return; try { const g = JSON.parse(localStorage.getItem(BASE)); if (g) { all = { ...g, ...book() }; localStorage.removeItem(BASE); localStorage.setItem(KEY, JSON.stringify(all)); } } catch { /* 저장이 막힌 창 */ } };
 /** 단계를 시작할 때: 새 줄을 긋고, 지난 줄이 있으면 꺼낸다 */
 export function echoBegin(G) { G.rec = []; G.recN = 0; G.echo = null; if (G.S.tr) { G.rec = null; return; } const s = G.save.set.echo !== false && !G.S.boss && book()[G.S.i]; if (s) try { G.echo = open(s); } catch { G.echo = null; } }
 export function echoTick(G) { if (G.sim || !G.rec || G.recN++ % STEP || G.rec.length >= MAX * N) return; const p = G.p, o = G.lo || {}, q = p.pin; G.rec.push(Math.round(p.x), Math.round(p.y), Math.max(0, MODE.indexOf(o.mode)) | (p.f < 0 ? 8 : 0) | (o.blue ? 16 : 0), Math.round((o.a || 0) * 1000), q ? Math.round(q.x) : 0, q ? Math.round(q.y) : 0); }
