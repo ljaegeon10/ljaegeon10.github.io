@@ -65,6 +65,8 @@ export class Snd {
   /** 소리 크기 0..1: 배경음, 효과음 */
   vol(m, s) { this.vm = m; this.vs = s; if (!this.c) return; this.mb.gain.value = m; this.m.gain.value = s; }
   /** 오르골 한 음. semi: 도에서 몇 반음 위 */
+  /** 천천히 부풀었다 꺼지는 낮은 음. 겹쳐 놓으면 끊기지 않고 이어진다 */
+  swell(f, g, dur = 6, bend = 0) { const c = this.c; if (!c) return; const t = c.currentTime + .02, o = c.createOscillator(), h = c.createOscillator(), q = c.createBiquadFilter(), v = c.createGain(); o.type = 'triangle'; h.type = 'sine'; o.frequency.value = f; h.frequency.value = f * 1.004; if (bend) for (const w of [o, h]) w.frequency.setTargetAtTime(w.frequency.value * bend, t + .4, 1.2); q.type = 'lowpass'; q.frequency.value = Math.min(1400, f * 4); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + dur * .45); v.gain.linearRampToValueAtTime(0, t + dur); o.connect(q); h.connect(q); q.connect(v); v.connect(this.m); for (const w of [o, h]) { w.start(t); w.stop(t + dur + .05); } }
   box(semi, at = 0, g = .2, up = 0) { const c = this.c; if (!c) return; const f = 440 * 2 ** ((this.root() + semi + up - 69) / 12) * this.rate, t = c.currentTime + at; for (const [r, a, d] of [[1, 1, 1.9], [2.003, .17, 1], [3.011, .26, .6], [5.93, .13, .26], [9.4, .06, .12]]) { if (f * r > 16000) continue; const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f * r; e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(g * a, t + .003); e.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(e); e.connect(this.m); e.connect(this.rv); o.start(t); o.stop(t + d + .05); } this.hiss(.012, g * .5, 5200, 1.2, at); }
   /** 새벽 놓기마다 자장가가 한 음씩 이어진다. 소절이 차면 한꺼번에 되돌아온다 */
   song(ph, i, home) { const n = PHRASE[ph % 4], t = this.snap2(), S = (BEAT[this.cur]?.[0] || .34) / 4; this.box(n[i], t, .3); this.box(n[i], t, .1, -12); if (i === 5) n.forEach((s, k) => this.box(s, t + S * (4 + k), .12, 12)); if (i === 5 && home) { this.box(0, t + S * 12, .26); this.box(0, t + S * 12, .12, -12); } }
@@ -99,7 +101,7 @@ export class Snd {
   scene(id) {
     this.id = id; if (!this.c) return; const c = this.c;
     if (!this.wn) { this.wn = c.createBufferSource(); this.wn.buffer = this.nb; this.wn.loop = true; this.wq = c.createBiquadFilter(); this.wq.type = 'bandpass'; this.wq.Q.value = 0.8; this.wv = c.createGain(); this.wv.gain.value = 0; this.wn.connect(this.wq); this.wq.connect(this.wv); this.wv.connect(this.m); this.wn.start(); this.next = c.currentTime + 0.1; this.step = 0; this.tm = setInterval(() => this.tick(), 60); }
-    const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], port: [2100, .06], ship: [95, .07], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02], room: [2600, .012] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
+    const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], port: [2100, .06], ship: [95, .07], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02], room: [2600, .03] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
   }
   tick() {
     const c = this.c; if (!c || c.state !== 'running') return; this.lay(); this.sow(); if (!this.synth) return; if (this.next < c.currentTime) this.next = c.currentTime + .05; const S = 60 / 132 / 4;

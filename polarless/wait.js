@@ -18,6 +18,8 @@ const SAY = [
   [['t', '9년째. 다음 말은 오지 않았다. 찾아오던 사람도 없어졌다.', 4.4], ['j', '“하루만 더. …_하루만 더._”', 3.2]],
   [['t', '못이 운다. 12년 만에 +헐거워졌다.+', 3.4, 'groan'], ['t', '저절로 빠지면, 떨어지는 새벽이를 *받아 줄 사람이 없다.*', 4.6, 'groan'], ['j', '“…기다리는 건 +여기까지다.+”', 3]],
 ];
+/* 바닥에 깔리는 소리: 해가 갈수록 한 겹씩 쌓인다 (도 솔 도 미 솔, 12년째에 레가 얹혀 불안해진다) */
+const BED = [65.4, 98, 130.8, 164.8, 196, 146.8];
 const bx = (i) => X0 + i * BAY, RAD = (i) => bx(i) + 268, HOOK = bx(5) + 338, STAND = 238, LULL = [[4, 0], [7, .7], [9, 1.05], [7, 1.75], [4, 2.1], [2, 2.8]];
 const ROOM = () => ({ i: -1, ch: 0, name: '', pro: 1, place: 'room', W: WIDE, H: 360, base: 290, start: X0 + 34, foes: [], objs: [], solids: [[-60, WIDE + 60, 290, 0]] });
 export async function startRoom(G) {
@@ -32,19 +34,22 @@ const dayAt = (x) => { const u = clamp((x - X0) / BAY, 0, N - .001), i = floor(u
 export function stepRoom(G) {
   const q = G.q, p = G.p, S = G.snd; q.t += DT; q.clk += DT; const i = clamp(floor((p.x - X0) / BAY), 0, N - 1), L = SAY[i];
   if (i > q.bay) { q.bay = i; q.li = 0; q.look = i; if (i) { const k = i + 1; LULL.slice(0, k).forEach(([n, t]) => { S.box(n, .25 + t, n === LULL[k - 1][0] && t === LULL[k - 1][1] ? .2 : .1); }); } }
+  /* 누르면 글이 한꺼번에 나오고, 한 번 더 누르면 다음 말로 넘어간다 */
+  if (q.tap && !q.ask && !q.got && G.sayT > .35) { q.tap = 0; q.sk = 1; if (!G.bub.done) G.bub.ty.all(); else { G.sayT = .3; q.on = 0; if (q.off > 0) q.off = .01; } }
   /* 말이 끝나기 전에는 다음 해로 넘어가지 않는다. 발걸음이 저절로 느려진다 */
   const more = q.li < L.length || G.sayT > .35, lim = q.got ? (G.sayT > .5 ? DOOR - 4 : 1e9) : more ? bx(i) + STAND : i < N - 1 ? 1e9 : HOOK - 14; q.top = q.got ? (q.got > 1.7 ? 150 : 0) : q.rush > 0 ? 176 : clamp((lim - p.x) * 1.6, 0, 96); if (q.rush > 0) q.rush -= DT; if (q.got && q.got <= 1.7) G.key.j = 0;
   G.solids = G.S.solids; G.stepP(); p.n = 2; if (p.x > lim) { p.x = lim; p.vx = min(0, p.vx); } if (p.x < X0 + 14) { p.x = X0 + 14; p.vx = max(0, p.vx); }
   if (q.li < L.length && p.x > bx(i) + AT[i] && G.sayT <= .35 && q.t > 1.2) { const [k, t, sec, f] = L[q.li++], rx = RAD(i); q.on = k === 'm' || k === 'k' ? sec : 0; G.say(t, k === 'k' ? 1 : 0, sec, 0, k === 'm' ? { k: 'm', at: () => [rx, 238], under: 60 } : {}); if (k === 'm') S.fx('radio', .16, 1, .4); if (f === 'voice') { S.fx('radio', .24, .6, .9); q.wave = 2.4; if (i === 2) q.rush = 1.1; } else if (f === 'cry') { S.beat(); G.shake(3); } else if (f === 'groan') groan(G, q); if (f === 'off') q.off = sec - .3; }
+  if (!q.got && (q.bed = (q.bed || 0) - DT) <= 0) { q.bed = 2.7; for (let k = 0; k <= i; k++) S.swell(BED[k], k < 2 ? .034 : .02, 6, i === N - 1 && k === 5 ? .97 : 0); }
   if (q.on > 0) q.on -= DT; if (q.wave > 0) q.wave -= DT; if (q.off > 0 && (q.off -= DT) <= 0) { q.on = 0; S.fx('latch', .5, .8); }
   /* 날짜 */
   const d = max(q.d, dayAt(p.x)); if (d > q.d) { if ((q.tk += d - q.d) > 26) { q.tk = 0; S.fx('tick', .1, .9 + d / 9000); } q.d = d; } if (q.dn !== q.d && G.dayN) { q.dn = q.d; G.dayN.innerHTML = `<b>${q.d.toLocaleString('en-US')}</b>일째`; }
-  if (q.t > .8 && q.t < 5 && p.x < X0 + 60) G.hint(G.touch ? '▶ 버튼으로 걷는다' : G.padOn ? '[왼쪽 막대] 로 걷는다' : '[D] 로 걷는다'); else if (!q.ask && !q.got) G.hint('');
+  if (q.t > .8 && q.t < 5 && p.x < X0 + 60) G.hint(G.touch ? '▶ 버튼으로 걷는다' : G.padOn ? '[왼쪽 막대] 로 걷는다' : '[D] 로 걷는다'); else if (!q.ask && !q.got) G.hint(i || !q.li || q.sk ? '' : G.touch ? '화면을 누르면 말이 넘어간다' : G.padOn ? '[RT] 를 누르면 말이 넘어간다' : '[마우스 왼쪽] 을 누르면 말이 넘어간다');
   /* 못이 운다 */
   if (q.quake > 0) { q.quake -= DT; if (G.n % 7 === 0) G.shake(3 * min(1, q.quake)); if (G.n % 3 === 0) q.dust.push({ x: G.cam.x + G.W * hash1(G.n, 3), y: 24, v: 0, t: 0, s: 1 + (hash1(G.n, 5) * 2 | 0) }); }
   for (const e of q.dust) { e.t += DT; e.v += 260 * DT; e.y = min(289, e.y + e.v * DT); } if (q.dust.length) q.dust = q.dust.filter((e) => e.t < 1.6);
   /* 윈치를 멘다 */
-  const last = i === N - 1 && q.li >= L.length && G.sayT <= .35; if (last && !q.got) { q.ask = 1; G.hint(G.touch ? '화면을 눌러 윈치를 멘다' : G.padOn ? '[RT] 를 눌러 윈치를 멘다' : '[마우스 왼쪽] 을 눌러 윈치를 멘다'); if (p.x < HOOK - 34) G.hint('윈치 앞으로 간다'); else if (q.tap || G.mouse.down || G.key.pin || G.key.j) { q.got = .001; q.ask = 0; G.hint(''); S.fx('latch', 1); S.fx('gear', .7, .8); S.pin(); G.stopF(8, 'stop'); G.shake(9); G.ring(p.x, 262, 0xffb464, 90); p.f = 1; p.vx = 0; } }
+  const last = i === N - 1 && q.li >= L.length && G.sayT <= .35; if (last && !q.got) { q.ask = (q.ask || 0) + DT; G.hint(G.touch ? '화면을 눌러 윈치를 멘다' : G.padOn ? '[RT] 를 눌러 윈치를 멘다' : '[마우스 왼쪽] 을 눌러 윈치를 멘다'); if (p.x < HOOK - 34) G.hint('윈치 앞으로 간다'); else if (q.tap || (G.key.j && q.ask > .6)) { q.got = .001; q.ask = 0; G.hint(''); S.fx('latch', 1); S.fx('gear', .7, .8); S.pin(); G.stopF(8, 'stop'); G.shake(9); G.ring(p.x, 262, 0xffb464, 90); p.f = 1; p.vx = 0; } }
   q.tap = 0; /* 한 프레임보다 짧게 톡 눌러도 놓치지 않는다 */
   if (q.got) { q.got += DT; if (q.got > .55 && !q.m1) { q.m1 = 1; S.music('day', .05); S.fx('chain', .5, 1); G.say('“새벽아. *아빠가 데리러 갈게.*”', 0, 3.6); } if (q.got > 1.7 && !q.dr) { q.dr = .001; S.fx('door', .8); G.shake(4); G.hint(G.touch ? '▶ 버튼으로 나간다' : G.padOn ? '[왼쪽 막대] 로 나간다' : '[D] 로 나간다'); } if (q.dr) q.dr = min(1, q.dr + DT * 1.6); if (p.x > DOOR + 20 || q.got > 26) { q.out = 1; endRoom(G); } }
 }
