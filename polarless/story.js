@@ -4,6 +4,7 @@ import * as M from './art/people.js';
 import { logGo, logEnd } from './log.js';
 import { wisp, life } from './art/smoke.js';
 import { comet, burst } from './art/fire.js';
+import { startRoom, endRoom, stepRoom, drawRoom } from './wait.js';
 const { clamp, hash1 } = K, TAU = Math.PI * 2, DT = 1 / 60, { sin, cos } = Math;
 const HOLD = 6.6, EDGE = 6160, SMOKE = [0xf4bc86, 0xd99570, 0xb87060, 0x8e5058];
 const ROOF = () => ({ i: -1, ch: 2, name: '', pro: 1, place: 'dusk', W: 6620, H: 360, base: 290, start: 90, foes: [], objs: [], solids: [[-60, 560, 290, 0], [630, 1010, 290, 0], [1010, 1190, 256, 0], [1270, 1700, 290, 0], [1780, 2210, 262, 0], [2280, 2660, 290, 0], [2660, 2820, 256, 0], [2890, 3230, 290, 0], [3300, 3510, 262, 0], [3580, 4000, 290, 0], [4000, 4160, 258, 0], [4240, 4400, 290, 0], [4480, 5030, 290, 0], [5100, 5490, 262, 0], [5560, 6680, 290, 0]] });
@@ -11,8 +12,9 @@ export async function startPro(G) {
   if (G.busy) return; G.busy = 1; G.sc = 'wait'; G.fadeTo('#0b0712', 1, 0.6); await new Promise((f) => setTimeout(f, 700)); G.bake(ROOF()); G.old = 1; G.lock = [0, EDGE + 400]; G.resetP(90, 290); G.safe = [90, 290]; G.cam.x = 0; G.cam.y = G.gy(); G.snd.scene('dusk'); G.snd.music('title'); if (G.snd.c) G.snd.buf('m_fall').catch(() => {});
   G.q = { t: 0, nx: 3, clk: 0, k: 1, ph: 0, hold: 0, sx: 250, sy: 62, fx: 0, fy: 0, birds: Array.from({ length: 32 }, (_, i) => ({ x: 260 + 190 * i + 60 * hash1(i, 2), y: 70 + 80 * hash1(i, 3), s: 16 + 12 * hash1(i, 4) })), bits: [], tr: [] }; G.busy = 0; G.sc = 'pro'; logGo(G, '첫 장면', -1); G.host.classList.add('on', 'pro'); G.corner.firstChild.textContent = '건너뛰기'; G.fadeTo('#0b0712', 0, 1.4); G.say('12년 전, 저녁', 0, 3.2, 1); G.hint(G.touch ? '아래 버튼으로 달리고 뛴다' : '[A] [D] 로 달리고, [Space] 로 뛴다'); G.cv.focus({ preventScroll: true });
 }
-export function endPro(G) { if (G.sc !== 'pro') return; logEnd(G); G.sc = 'wait'; G.hint(''); G.say(''); G.corner.firstChild.textContent = '메뉴'; G.host.classList.remove('still', 'pro'); G.snd.line(0, 0); G.fadeTo('#0b0712', 1, 1.2); setTimeout(() => { G.old = 0; G.q = null; G.sc = 'card'; G.go(-1, { card: 1, pro: 1 }); }, 1300); }
+export function endPro(G) { if (G.sc !== 'pro') return; if (G.q?.yr) { endRoom(G); return; } logEnd(G); G.sc = 'wait'; G.hint(''); G.say(''); G.corner.firstChild.textContent = '메뉴'; G.host.classList.remove('still', 'pro'); G.snd.line(0, 0); G.fadeTo('#0b0712', 1, 1.2); setTimeout(() => startRoom(G), 1300); }
 export function stepPro(G) {
+  if (G.q.yr) { stepRoom(G); return; }
   const q = G.q, p = G.p, once = (k, c, f) => { if (c && !q[k]) { q[k] = 1; f(); } }, down = G.mouse.down || G.key.pin, tell = (k, c, t, blue, sec, f) => once(k, c && q.t >= q.nx, () => { q.nx = q.t + sec + .5; f?.(); G.say(t, blue, sec); }) /* 앞말을 다 읽을 틈을 준 뒤에 다음 말 */; q.t += DT; q.clk += DT * q.k;
   if (q.ph >= 2 && p.x > EDGE - 40) { G.key.l = G.key.r = 0; G.key.j = 0; } if (q.ph < 3 || !p.on) { G.solids = G.S.solids; G.stepP(); } else p.vx = 0; p.n = 2; if (p.y > 420) { const [x, y] = G.safe; G.resetP(x, y); G.old = 1; G.fadeTo('#0b0712', 1, 0); setTimeout(() => G.fadeTo('#0b0712', 0, .35), 140); G.hint(G.touch ? '▲ 버튼으로 뛰어 건넌다' : '[Space] 로 뛰어 건넌다'); G.hintT = 3; }
   if (q.wave > 0) q.wave -= DT; for (const b of q.birds) { b.x -= b.s * DT * q.k; if (b.x < -20) b.x += 6500; }
@@ -55,6 +57,7 @@ function drawArc(G, r) {
 }
 /** 배, 떨어지는 빛, 박힌 못, 새, 굴뚝 연기 */
 export function drawPro(G, r) {
+  if (G.q.yr) { drawRoom(G, r); return; }
   drawArc(G, r); const q = G.q, f = r.fx, B = r.batch, t = q.clk; f.style({ blend: 'alpha', lit: false, gain: 1, z: .6 });
   for (const b of q.birds) { const w = sin(t * 9 + b.x * .02) > 0 ? 2 : -1; f.line(b.x - 4, b.y - w, b.x, b.y, 1, 0x2a1628, .85); f.line(b.x, b.y, b.x + 4, b.y - w, 1, 0x2a1628, .85); }
   for (const [x, y] of [[250, 268], [820, 268], [1100, 234], [1500, 268], [2000, 240], [2440, 268], [3060, 268], [3780, 268], [4090, 236], [4800, 268], [5320, 240], [6000, 268]]) if (x > G.cam.x - 40 && x < G.cam.x + G.W + 90) for (let i = 0; i < 15; i++) { const k = 1 - (i / 15 + 1 - (t * .08) % 1) % 1, [r, g] = life(k, 2.6, 9), h = hash1(i, x); wisp(f, x - 56 * k * k - 5 * sin(k * 5 + x) + 13 * (h - .5) * k, y - 86 * k, r * (.62 + .75 * hash1(i, x + 1)), i + x, SMOKE, g); }

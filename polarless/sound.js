@@ -99,7 +99,7 @@ export class Snd {
   scene(id) {
     this.id = id; if (!this.c) return; const c = this.c;
     if (!this.wn) { this.wn = c.createBufferSource(); this.wn.buffer = this.nb; this.wn.loop = true; this.wq = c.createBiquadFilter(); this.wq.type = 'bandpass'; this.wq.Q.value = 0.8; this.wv = c.createGain(); this.wv.gain.value = 0; this.wn.connect(this.wq); this.wq.connect(this.wv); this.wv.connect(this.m); this.wn.start(); this.next = c.currentTime + 0.1; this.step = 0; this.tm = setInterval(() => this.tick(), 60); }
-    const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], port: [2100, .06], ship: [95, .07], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
+    const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], port: [2100, .06], ship: [95, .07], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02], room: [2600, .012] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
   }
   tick() {
     const c = this.c; if (!c || c.state !== 'running') return; this.lay(); this.sow(); if (!this.synth) return; if (this.next < c.currentTime) this.next = c.currentTime + .05; const S = 60 / 132 / 4;

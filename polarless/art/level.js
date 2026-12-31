@@ -5,6 +5,7 @@ import { TTL } from './title.js';
 import * as Pt from './port.js';
 import { SHOTS, place as shot } from './cine.js';
 import { heaps } from './smoke.js';
+import * as Rm from './room.js';
 const { R, Z, put, lin } = K;
 export let WH = 360; let V = 0, U = 0.5; const H1 = (i, n) => K.hash1(i + V * 37, n), mix = (a, b, k) => [16, 8, 0].reduce((s, h) => s | Math.round(((a >> h) & 255) * (1 - k) + ((b >> h) & 255) * k) << h, 0);
 //                                      // 지금 단계의 높이
@@ -141,6 +142,7 @@ const MARK = {
 function cylr(x, y, w, h) { return K.formRound({ of: 'cylinder', box: [x, y, w, h], light: [-1, -0.35], tilt: [0.9, -0.3] }); }
 
 Object.assign(PLACES, Pt.make({ V: () => V, U: () => U, H1, base, box, every, cylr })); Object.assign(ground, { port: (L, [x0, x1, y, k, bt = WH], i) => Pt.lay.port(L, [x0, x1, y, k, bt], i), ship: (L, [x0, x1, y, k, bt = WH], i) => Pt.lay.ship(L, [x0, x1, y, k, bt], i) }); Object.assign(MARK, Pt.marks({ V: () => V, H1, box, every }));
+Object.assign(PLACES, Rm.make({ day: PLACES.day, base })); ground.room = (L, s, i) => Rm.ground(L, s, i, WH);
 for (const id in SHOTS) PLACES[id] = shot(id);
 /** 한 단계를 구워서 돌려준다. S: { place, W, H, solids: [[x0, x1, 윗면, 종류, 아랫면]] } */
 export function bakePlace(S, view) {

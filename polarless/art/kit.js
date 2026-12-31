@@ -80,6 +80,7 @@ export function clouds(L, box, colors, o = {}) { L.brush({ z: 1, occ: 0, emis: 0
 export const LIGHT = {
   glass: { mul: 0xffe6de, rim: [-1, -1, 0xffe0b4, 0.7, 0.22] }, gear: { mul: 0xeac8c0, rim: [-1, -1, 0xff9a4c, 0.75, 0.25], back: [1, 1, 0xe89a78, 0.62, 0.5] }, nail: { mul: 0xc0b4e0, rim: [-1, -1, 0xc8b4f0, 0.7, 0.3], back: [1, 1, 0xa8a0f0, 0.66, 0.52] },
   port: { mul: 0xd2e2da, rim: [-1, -1, 0xffe0a0, 0.75, 0.25] }, ship: { mul: 0xdcd6e0, rim: [-1, -1, 0xffe4c8, 0.75, 0.28] },
+  room: { mul: 0xf0d8c8, rim: [-1, -1, 0xffdca0, 0.75, 0.24] },
   ttl: { mul: 0xb48ca8, rim: [1, -1, 0xffb464, 0.95, 0.3] }, day: { mul: 0xfff0dc, rim: [-1, -1, 0xfff2c4, 0.7, 0.2] }, dusk: { mul: 0xf6dcd2, rim: [-1, -1, 0xffb464, 0.8, 0.22] }, night: { mul: 0xa8b0d8, rim: [-1, -1, 0xf0a890, 0.8, 0.35] }, dawn: { mul: 0xffffff, rim: [-1, -1, 0xffffff, 0.6, 0.4] }, boss: { mul: 0xc0c0e0, rim: [1, -1, 0x9fb8e8, 0.6, 0.35] },
 };
 /** 인형을 그 장소의 빛으로 마무리해서 그린다 */
