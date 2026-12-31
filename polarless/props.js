@@ -6,6 +6,16 @@ const { R, hash1, clamp } = K, TAU = Math.PI * 2, rnd = Math.round;
 /* 3×5 점글자: 안내판과 기록에 쓴다 */
 const row = (f, x, y, s, c, a = 1) => { [...s].forEach((ch, i) => { const v = ch.charCodeAt(0); for (let q = 0; q < 6; q++) if (hash1(v * 7 + q, 3) > .36) f.rect(x + i * 6 + (q % 2) * 2, y + (q >> 1) * 2, 2, 1, c, a); }); };
 export const PROP = {
+  /** 녹은 유리에 찍힌 채 굳은 아이 발자국: 가까운 발과 먼 발이 번갈아 찍힌다 */
+  steps(G, r, st, X, Y) {
+    const B = r.batch, n = 8, W = n * 23 + 8; B.style(st.front); for (let y = 0; y < 17; y++) { const e = y < 2 ? 2 - y : y > 12 ? (y - 12) * 3 : 0; B.rect(X - 12 + e, Y + 2 + y, W - e * 2, 1, y < 1 ? 0xf4bb86 : y > 14 ? 0x7e444c : 0xc57369); } for (let i = 0; i < 5; i++) B.rect(X + 6 + i * 37, Y + 5 + (i * 5) % 9, 11 - (i % 3) * 3, 1, 0xe0936e);
+    for (let i = 0; i < n; i++) { const x = X + i * 23, y = Y + (i & 1 ? 11 : 4), D = 0x54243b, L = 0xfef5da; B.rect(x + 5, y, 6, 1, D); B.rect(x + 4, y + 1, 9, 2, D); B.rect(x + 5, y + 3, 7, 1, D); B.rect(x, y + 1, 3, 2, D); B.rect(x + 5, y + 4, 7, 1, L); B.rect(x, y + 3, 3, 1, L); }
+  },
+  /** 식지 않은 국 냄비 */
+  pot(G, r, st, X, Y) {
+    const B = r.batch, f = r.fx; B.style(st.back); B.rect(X - 20, Y - 16, 40, 3, 0x6f5446); B.rect(X - 20, Y - 13, 40, 1, 0x38241f); for (const s of [-16, 13]) B.rect(X + s, Y - 12, 3, 12, 0x38241f); B.rect(X - 11, Y - 29, 22, 13, 0x59424c); B.rect(X - 11, Y - 29, 4, 13, 0x8a6a68); B.rect(X - 13, Y - 31, 26, 2, 0xc9a48c); B.rect(X - 16, Y - 27, 5, 2, 0x38241f); B.rect(X + 11, Y - 27, 5, 2, 0x38241f); B.rect(X - 1, Y - 34, 13, 2, 0xe8dcc0); B.rect(X + 10, Y - 40, 2, 7, 0xe8dcc0);
+    f.style({ blend: 'alpha', lit: false, gain: 1, z: .42 }); for (let i = 0; i < 4; i++) { const k = (G.t * .16 + i / 4) % 1, [q, g] = life(k, 2.2, 5); wisp(f, X - 3 + 5 * Math.sin(k * 5 + i) * k, Y - 33 - 34 * k, q, i + 40, [0xfff3e2, 0xf4d0b0, 0xd0988c, 0x9c6470], g); } r.addLight({ x: X, y: Y - 34, radius: 58, color: [1, .74, .46], intensity: .5, soft: true });
+  },
   /** 도착 안내판: 한 줄만 아직 깜빡인다 */
   board(G, r, st, X, Y) {
     const f = r.fx, B = r.batch, D = R.DOCK, x = X - 62, y = Y - 126; B.style(st.back); for (const s of [-44, 40]) { B.rect(X + s, y + 50, 5, 76, D[2]); B.rect(X + s, y + 50, 1, 76, D[5]); } B.rect(x - 3, y - 3, 130, 60, D[4]); B.rect(x - 3, y - 3, 130, 2, D[8]); B.rect(x, y, 124, 54, D[0]);
