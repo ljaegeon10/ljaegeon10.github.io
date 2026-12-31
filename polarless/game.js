@@ -17,7 +17,7 @@ import { bossAgain, bossIn, stepBoss, drawBoss, bossWords, bossHead } from './bo
 import { startPro, endPro, stepPro, drawPro } from './story.js';
 import { roomLook, drawPosts } from './wait.js';
 import { pollPad } from './pad.js';
-import { keyTable, chips, mode } from './keys.js';
+import { keyTable, chips, mode, padSay } from './keys.js';
 import { PADCSS, padPlace, padButton } from './touch.js';
 import { hands, typed } from './hands.js';
 import { LEVELS, LEVELCSS, levelOf, tune, levelRow, levelAsk, bells, blur, BLURSAY } from './level.js';
@@ -252,7 +252,7 @@ export class Polaris {
   }
   /** 못에서 멀수록 말이 느리게 닿는다. 가까워지면서 제 속도를 찾는다 */
   pace() { return this.sc === 'play' ? [.46, .54, .62, .7, .78, .86, .94, 1][this.S.ch] ?? 1 : 1; }
-  hint(t) { this.hintE.innerHTML = caps(t || ''); this.hintE.hidden = !t; }
+  hint(t = '') { t = t || ''; const m = mode(this), h = caps(m === 1 ? padSay(t) : t); this.hr = t; this.hm = m; if (h === this.hh && this.hintE.hidden === !t) return; this.hh = h; this.hintE.innerHTML = h; this.hintE.hidden = !t; }
   /* ---------- 박고, 감고, 놓는다 */
   aim(auto) { const p = this.p, cx = p.x, cy = p.y - 26; if (auto || this.mouse.auto) return [cx + p.f * 62, cy - 84]; return [this.mouse.x + this.cam.x, this.mouse.y + this.cam.y]; }
   pinAt() {
@@ -404,7 +404,7 @@ export class Polaris {
     for (const a of [this.parts, this.fx2]) for (let i = a.length - 1; i >= 0; i--) { const q = a[i]; q.t += DT; if (q.vx !== undefined) { q.x += q.vx * DT; q.y += q.vy * DT; q.vy += q.g * DT; } if (q.t > q.d) a.splice(i, 1); }
     if (this.rdT > 0) { this.rdT -= DT; if (this.rdT <= 0 || this.sc !== 'play') { this.rdT = 0; this.host.classList.remove('read'); } else return; }
     if (this.autoOut && this.sc === 'play') { this.autoOut = 0; if (this.boss) this.bossOut(); }
-    if (this.hintT > 0 && (this.hintT -= DT) <= 0) this.hint(this.hs || ''); if (this.sc === 'pro') { logTick(this, DT); stepPro(this); if (this.sc !== 'pro') return; } if (this.sc === 'cine') return stepCine(this); if (this.sc === 'bike') return this.stepBike(); if (this.sc === 'dawn') return this.stepDawn(); if (this.sc === 'title' && this.id === 'dawn') { const b = this.b; b.x += b.v * DT; b.a += b.v * DT / 8; if (b.x > this.cam.x + this.W + 60) b.x = this.cam.x - 60; }
+    if (this.hintT > 0 && (this.hintT -= DT) <= 0) this.hint(this.hs || ''); if (this.hm !== mode(this) && !this.hintE.hidden) this.hint(this.hr); /* 손에 쥔 것이 바뀌면 안내도 바뀐다 */ if (this.sc === 'pro') { logTick(this, DT); stepPro(this); if (this.sc !== 'pro') return; } if (this.sc === 'cine') return stepCine(this); if (this.sc === 'bike') return this.stepBike(); if (this.sc === 'dawn') return this.stepDawn(); if (this.sc === 'title' && this.id === 'dawn') { const b = this.b; b.x += b.v * DT; b.a += b.v * DT / 8; if (b.x > this.cam.x + this.W + 60) b.x = this.cam.x - 60; }
     const p = this.p; if (this.sc === 'last') { this.stepLast(); if (p.fly <= 0) p.tr.shift(); } else if (this.sc === 'talk') { const k = this.tk; if (k && this.bub.done && (this.save.tn || 0) < 5) { k.wt = (k.wt || 0) + DT; if (k.wt > 1.2 && this.hintE.hidden) this.hint(this.touch ? '화면을 누르면 다음 말로 넘어간다' : '[Space] 나 클릭으로 다음 말'); } this.solids = solidsOf(this); this.stepP(); p.tr.shift(); if (this.gz) { stepObjs(this, 1); this.stepNoon(); this.stepGaze(); if (this.gz > .35 && this.noon) p.f = Math.sign(this.noon.x - p.x) || 1; } else if (this.noon) p.f = Math.sign(this.noon.x - p.x) || 1; } else if (this.sc === 'play') { for (let k = this.quick ? 3 : 1; k--;) if (this.sc === 'play') this.tick(); } else if (this.sc !== 'title' && this.sc !== 'pro') return;
     if (this.sc !== 'title') { const S = this.S, fast = this.sc === 'play' ? Math.min(1, Math.abs(p.vx) / 480) : 0, lead = (this.sc === 'play' ? clamp(p.vx * 0.3, -120, 150) : clamp(p.vx * 0.22, -60, 70)) + p.f * 26 + (p.cv ? p.cv.sp * .55 : 0), l0 = this.lock ? this.lock[0] : 0, l1 = this.lock ? this.lock[1] : S.W, tx = clamp((this.sc === 'talk' && this.noon ? (this.gz ? this.noon.x + 92 : (p.x + this.noon.x) / 2) : p.pin && this.sc === 'play' ? p.pin.x + p.pin.f0 * 52 : p.x + (this.sc === 'last' ? (this.por ? 40 : 4) : this.q?.ph ? 120 : lead)) - this.W / 2, l0, Math.max(l0, l1 - this.W)), up = this.sc === 'talk' ? 0.8 : S.drop ? 0.3 : S.H > 400 ? 0.66 : 0.83, ty = this.sc === 'last' ? (this.por ? 0 : Math.max(64, 316 - this.H)) : clamp(S.H > 400 || this.sc !== 'play' ? p.y - this.H * up : this.camY(), 0, S.H - this.H); c.x += (tx - c.x) * (this.gz ? .05 : 0.1 + 0.07 * fast); c.y += (ty - c.y) * (S.drop ? .16 : 0.08); }
   }
