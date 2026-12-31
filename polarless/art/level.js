@@ -2,6 +2,8 @@
 import * as K from './kit.js';
 import * as Wd from './world.js';
 import { TTL } from './title.js';
+import * as Pt from './port.js';
+import { SHOTS, place as shot } from './cine.js';
 const { R, Z, put, lin } = K;
 export let WH = 360; let V = 0, U = 0.5; const H1 = (i, n) => K.hash1(i + V * 37, n), mix = (a, b, k) => [16, 8, 0].reduce((s, h) => s | Math.round(((a >> h) & 255) * (1 - k) + ((b >> h) & 255) * k) << h, 0);
 //                                      // 지금 단계의 높이
@@ -119,7 +121,7 @@ Object.assign(PLACES, {
   },
 });
 /** 멀리 보이는 것: 단계마다 하나씩 달라서, 어디쯤 왔는지 안다 */
-const MK = [['poles', 'town', 'wall', 'wells', 'pillars', 'wheel', 'wheels', 'wall', 'rings', 'viaduct', 'town'], ['pillars', 'viaduct', 'poles', 'rings', 'wells', 'wheels', 'wreck', 'wall', 'poles', 'pillars', 'wreck'], ['', 'mast', 'poles', 'wells', 'wall', 'viaduct', 'mast', 'rings', 'poles', 'mast', 'wheel', 'wheels'], [], ['poles', 'pillars', 'rings', 'wall', 'viaduct', 'mast', 'wreck', 'mast', 'wheel', 'town', 'wreck'], []];
+const MK = [['poles', 'town', 'wall', 'wells', 'pillars', 'wheel', 'wheels', 'wall', 'rings', 'viaduct', 'town'], ['pillars', 'viaduct', 'poles', 'rings', 'wells', 'wheels', 'wreck', 'wall', 'poles', 'pillars', 'wreck'], ['', 'mast', 'poles', 'wells', 'wall', 'viaduct', 'mast', 'rings', 'poles', 'mast', 'wheel', 'wheels'], [], ['gantry', 'crates', 'gantry', 'dish', 'board', 'dish', 'gantry', 'empty'], ['poles', 'pillars', 'rings', 'wall', 'viaduct', 'mast', 'wreck'], [], []];
 const box = (L, x, y, w, h, rp, b, z, F) => put(L, K.shapeEdge(K.shapeRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)), { kind: 'chip', sides: 'right', amp: 1, cell: 17, seed: Math.round(x) }), cylr(x, y, w, h), rp, b, F || null, { z, detail: 0.7 });
 const every = (L, n, f) => { for (let i = 0; i * n < L.w + n; i++) if (H1(i, 71) > 0.28) f(Math.round(i * n + n * 0.5 * H1(i, 72)), i); };
 const MARK = {
@@ -137,10 +139,12 @@ const MARK = {
 };
 function cylr(x, y, w, h) { return K.formRound({ of: 'cylinder', box: [x, y, w, h], light: [-1, -0.35], tilt: [0.9, -0.3] }); }
 
+Object.assign(PLACES, Pt.make({ V: () => V, U: () => U, H1, base, box, every, cylr })); Object.assign(ground, { port: (L, [x0, x1, y, k, bt = WH], i) => Pt.lay.port(L, [x0, x1, y, k, bt], i), ship: (L, [x0, x1, y, k, bt = WH], i) => Pt.lay.ship(L, [x0, x1, y, k, bt], i) }); Object.assign(MARK, Pt.marks({ V: () => V, H1, box, every }));
+for (const id in SHOTS) PLACES[id] = shot(id);
 /** 한 단계를 구워서 돌려준다. S: { place, W, H, solids: [[x0, x1, 윗면, 종류, 아랫면]] } */
 export function bakePlace(S, view) {
   WH = S.H; V = S.i >= 0 && !S.pro && S.k !== undefined ? S.i % 97 : 0; U = V || S.k === 0 ? (S.k || 0) / Math.max(1, (S.n || 1) - 1) : 0.5; const id = S.place, D = S.ttl ? { ...PLACES[id], ...TTL, haze2: 0, env: (s) => base(s, TTL.env) } : PLACES[id], stack = K.layerStack({ planes: PLANES, near: 0, sky: true, haze: D.haze2 ? { ...D.haze, color: mix(D.haze.color, D.haze2, U) } : D.haze });
-  const stages = ['sky', 'nail', 'far', 'mid'].map((n) => ({ name: n, paint(c) { const L = c.layers[n]; D[n](L, S); if (n === 'far') { const m = MK[S.ch]?.[S.k]; if (m && !S.pro && S.place !== 'dawn') MARK[m](L, D.mk); } if (n === 'mid') K.bakeOcclusion(L); } }));
-  stages.push({ name: 'surface', paint(c) { const L = c.layers.surface; S.solids.forEach((s, i) => (S.ttl ? TTL.ground(L, s, i, WH) : ground[id](L, s, i))); K.bakeOcclusion(L); } });
+  const stages = ['sky', 'nail', 'far', 'mid'].map((n) => ({ name: n, paint(c) { const L = c.layers[n]; D[n](L, S); if (n === 'far') { const m = MK[S.ch]?.[S.k]; if (m && !S.pro && S.place !== 'dawn') MARK[m](L, D.mk); } if (n === 'mid' && !S.cine) K.bakeOcclusion(L); } }));
+  stages.push({ name: 'surface', paint(c) { const L = c.layers.surface; if (D.near) { D.near(L, S); return; } S.solids.forEach((s, i) => (S.ttl ? TTL.ground(L, s, i, WH) : ground[id](L, s, i))); K.bakeOcclusion(L); } });
   return { D, S, stack, env: D.env(stack), layers: K.bakeScene({ layers: stack.layers, stages, view, size: [S.W, S.H], seed: 7 }) };
 }

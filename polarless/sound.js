@@ -1,14 +1,14 @@
 // 소리: 배경음과 효과음은 CC0 파일(snd/, 출처는 snd/CREDITS.txt), 윈치 소리와 바람은 그 자리에서 합성한다
-export const LOOP = { title: 114.0842, day: 179.5, glass: 165.63, dusk: 192.544, gear: 80.4, night: 142.6208, nail: 124.6353, boss: 80.5, chase: 77.2261, noon: 72.4, bike: 68.9714, last: 53.7333, dawn: 94.313, self: 77.8194, fall: 40.18 };
+export const LOOP = { title: 114.0842, day: 179.5, glass: 165.63, dusk: 192.544, gear: 80.4, night: 142.6208, nail: 124.6353, boss: 80.5, chase: 77.2261, noon: 72.4, bike: 68.9714, last: 53.7333, dawn: 94.313, self: 77.8194, fall: 40.18, port: 99.7103, ship: 99.7103 };
 /* 곡마다 잰 크기로 맞춘 값: 달리는 곡 -24dB 안팎, 보스와 쫓김은 조금 크게, 결말은 가장 크게 (_dev/mix.js) */
-const LV = { title: 1.33, day: 1.52, glass: 1.21, dusk: 1.24, gear: 1.33, night: 1.53, nail: 1.39, boss: 1.6, chase: 1.63, noon: 1.21, bike: 1.51, last: 1.68, dawn: 1.8, self: 1.46, fall: 1.5 };
+const LV = { title: 1.33, day: 1.52, glass: 1.21, dusk: 1.24, gear: 1.33, night: 1.53, nail: 1.39, boss: 1.6, chase: 1.63, noon: 1.21, bike: 1.51, last: 1.68, dawn: 1.8, self: 1.46, fall: 1.5, port: 1.19, ship: 1.23 };
 /* 자장가: 곡마다 '도'의 높이(MIDI). 단조 곡은 나란한 장조의 도를 쓴다. 다섯 음만 쓰므로 어디서 울려도 어울린다 */
-export const DO = { title: 72, bike: 72, last: 72, dawn: 72, self: 72, day: 72, glass: 72, gear: 72, dusk: 70, night: 67, nail: 77, boss: 70, chase: 74, noon: 75, fall: 72 };
+export const DO = { title: 72, bike: 72, last: 72, dawn: 72, self: 72, day: 72, glass: 72, gear: 72, dusk: 70, night: 67, nail: 77, boss: 70, chase: 74, noon: 75, fall: 72, port: 72, ship: 72 };
 /* 곡 안에서 조가 바뀌면 자장가도 따라간다: [파일의 초, 도] */
 export const TURN = { chase: [[0, 75], [16.03, 67]], nail: [[0, 72], [57.1, 75], [68.35, 66], [79.6, 74], [90.85, 70]] };
 export const PHRASE = [[4, 7, 9, 7, 4, 2], [4, 7, 9, 12, 9, 7], [12, 14, 16, 14, 12, 9], [4, 7, 9, 7, 4, 2]];
 /* 박자: 곡마다 [한 걸음(초), 첫 걸음의 자리(파일의 초), 한 마디의 걸음]. _dev/beat.js로 재었다 */
-export const BEAT = { day: [.27273, .392, 8], glass: [.34483, .004, 8], dusk: [.3, .444, 8], gear: [.35714, .041, 8], nail: [.35294, .055, 8], boss: [.3, .106, 8], chase: [.2, .03, 8], noon: [.375, .027, 8], self: [.32258, .077, 6] };
+export const BEAT = { day: [.27273, .392, 8], glass: [.34483, .004, 8], dusk: [.3, .444, 8], gear: [.35714, .041, 8], nail: [.35294, .055, 8], boss: [.3, .106, 8], chase: [.2, .03, 8], noon: [.375, .027, 8], self: [.32258, .077, 6], port: [.25862, .145, 8] };
 /* 별이 쌓일수록 얹히는 오르골의 길(다섯 음). 둘째 줄은 그림자들이 잠든 동안 */
 const ARP = [0, 7, 9, 12, 14, 12, 9, 7], NAP = [4, 7, 9, 7, 4, 2];
 const FX = 'pin pin2 go go2 cut1 cut2 cut3 boom clang dawn hurt step1 step2 step3 jump land door shut bell tick latch gear zip slow shade radio talk slam wall star chain ui'.split(' ');
@@ -78,7 +78,7 @@ export class Snd {
   scene(id) {
     this.id = id; if (!this.c) return; const c = this.c;
     if (!this.wn) { this.wn = c.createBufferSource(); this.wn.buffer = this.nb; this.wn.loop = true; this.wq = c.createBiquadFilter(); this.wq.type = 'bandpass'; this.wq.Q.value = 0.8; this.wv = c.createGain(); this.wv.gain.value = 0; this.wn.connect(this.wq); this.wq.connect(this.wv); this.wv.connect(this.m); this.wn.start(); this.next = c.currentTime + 0.1; this.step = 0; this.tm = setInterval(() => this.tick(), 60); }
-    const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
+    const [f, g] = { day: [900, .05], glass: [820, .045], gear: [160, .06], nail: [130, .05], port: [2100, .06], ship: [95, .07], boss: [220, .03], dusk: [480, .045], night: [220, .05], dawn: [1200, .02] }[id] || [300, 0]; this.wq.frequency.setTargetAtTime(f, c.currentTime, .6); this.wv.gain.setTargetAtTime(g, c.currentTime, .6);
   }
   tick() {
     const c = this.c; if (!c || c.state !== 'running') return; this.lay(); if (!this.synth) return; if (this.next < c.currentTime) this.next = c.currentTime + .05; const S = 60 / 132 / 4;
