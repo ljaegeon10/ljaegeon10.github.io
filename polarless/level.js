@@ -2,9 +2,9 @@
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h) e.innerHTML = h; return e; };
 /* h0~h1 파란 게이지의 시작과 끝 · heat 파란 동안 달아오르는 빠르기 · bell 종이 울리는 시간, r 종에 닿는 거리, pull 종을 누르면 끌려가는가 · gear 톱니가 풀리는(문이 닫히는) 시간 · beam 빛 창이 켜진 시간 · chase 뒤쫓는 어둠과 불길 · foe 적의 빠르기 · slow 느리게 하기의 길이 */
 export const LEVELS = [
-  { name: '쉬움', say: '종을 누르면 몸이 끌려가 친다. 종소리와 파란 게이지가 아주 길고 문도 천천히 닫힌다. 맞거나 떨어져도 매듭이 풀리지 않는다', h0: .42, h1: 1.5, heat: .15, bell: 3, r: 38, pull: 1, gear: 2.4, beam: .7, chase: .8, foe: .8, slow: 1.6 },
-  { name: '보통', say: '종을 누르면 몸이 끌려가 친다. 종소리와 파란 게이지가 길고 문이 천천히 닫힌다. 처음이라면 이쪽', h0: .55, h1: 1.22, heat: .17, bell: 1.9, r: 32, pull: 1, gear: 1.6, beam: .85, chase: .92, foe: .92, slow: 1.25 },
-  { name: '어려움', say: '종은 날아가는 몸으로만 울린다. 종소리도 파란 게이지도 짧고 문이 금방 닫힌다', h0: .7, h1: 1.08, heat: .21, bell: 1, r: 25, pull: 0, gear: 1, beam: 1, chase: 1, foe: 1, slow: 1 },
+  { name: '쉬움', say: '종을 누르면 몸이 끌려가 친다. 종소리와 파란 게이지가 아주 길고 문도 천천히 닫힌다. 맞거나 떨어져도 매듭이 풀리지 않는다', h0: .42, h1: 1.5, heat: .15, bell: 3, r: 38, pull: 1, gear: 2.4, beam: .7, tide: 1.5, chase: .8, foe: .8, slow: 1.6 },
+  { name: '보통', say: '종을 누르면 몸이 끌려가 친다. 종소리와 파란 게이지가 길고 문이 천천히 닫힌다. 처음이라면 이쪽', h0: .55, h1: 1.22, heat: .17, bell: 1.9, r: 32, pull: 1, gear: 1.6, beam: .85, tide: 1.25, chase: .92, foe: .92, slow: 1.25 },
+  { name: '어려움', say: '종은 날아가는 몸으로만 울린다. 종소리도 파란 게이지도 짧고 문이 금방 닫힌다', h0: .7, h1: 1.08, heat: .21, bell: 1, r: 25, pull: 0, gear: 1, beam: 1, tide: 1, chase: 1, foe: 1, slow: 1 },
 ];
 export const LEVELCSS = `
 .pl .ov.wide{justify-content:safe center;overflow-y:auto}

@@ -43,7 +43,7 @@ export function stepObjs(G, ws) {
     else if (q.k === 'V') { if (p.x > q.x && p.x < q.x + q.w && p.y < q.y + 60 && p.y > q.y - q.h && !p.pin && !(p.zip > 0)) p.vx -= 330 * DT; }
     else if (q.k === 'X') { if (q.on && Math.abs(p.x - q.x) < 27 && p.y > q.y - q.h && p.y - 40 < q.y && p.blue && p.fly > 0) { q.on = 0; G.crash(q); } }
     else if (q.k === '*') { if (!q.got && Math.hypot(p.x - q.x, p.y - 22 - q.y) < 26) { q.got = 1; G.tag(q); } }
-    else if (q.k === 'I') { if (q.id) { const v = 1 - val(G, q.id); q.v = (q.v ?? 1) + clamp(v - (q.v ?? 1), -1.4 * dt, .9 * dt); } else { q.t = (q.t || 0) + dt; q.v = .5 - .5 * Math.cos((q.t / q.T + q.ph) * TAU); } q.s = q.y - q.lo - (q.hi - q.lo) * q.v; if (p.x > q.x && p.x < q.x + q.w && p.y > q.s + 5 && !G.god) { G.shards?.(p.x, q.s, 0, -160, 14); G.snd.fx('hurt', .5); G.knots(p.kn - 1); G.back(p.kn <= 0); return; } }
+    else if (q.k === 'I') { if (q.id) { const v = 1 - val(G, q.id); q.v = (q.v ?? 1) + clamp(v - (q.v ?? 1), -1.4 * dt, .9 * dt); } else { q.t = (q.t || 0) + dt / (G.D1?.tide || 1); q.v = .5 - .5 * Math.cos((q.t / q.T + q.ph) * TAU); } q.s = q.y - q.lo - (q.hi - q.lo) * q.v; if (p.x > q.x && p.x < q.x + q.w && p.y > q.s + 5 && !G.god) { G.shards?.(p.x, q.s, 0, -160, 14); G.snd.fx('hurt', .5); G.knots(p.kn - 1); G.back(p.kn <= 0); return; } }
     else if (q.k === 'O') q.a = (q.a || 0) + dt / q.T * TAU;
     else if (q.k === 'E') { if (Math.abs(p.x - q.x) < 16 && Math.abs(p.y - q.y) < 30 && p.on) G.exit(); }
   }
