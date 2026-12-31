@@ -4,7 +4,7 @@ import * as K from './art/kit.js';
 import { X0, BAY, N, DOOR, WIDE, pane, door } from './art/room.js';
 import { ink } from './train.js';
 import { C as PC } from './art/people.js';
-import { logGo, logEnd } from './log.js';
+import { logGo, logAt, logEnd } from './log.js';
 const { R, clamp, hash1 } = K, { sin, cos, floor, round, min, max } = Math, TAU = Math.PI * 2, DT = 1 / 60;
 const el = (t, c) => { const e = document.createElement(t); e.className = c; return e; };
 /* 칸마다: 벽의 글, 그 칸이 시작하는 날 */
@@ -35,7 +35,7 @@ export function stepRoom(G) {
   const q = G.q, p = G.p, S = G.snd; q.t += DT; q.clk += DT; const i = clamp(floor((p.x - X0) / BAY), 0, N - 1), L = SAY[i];
   if (i > q.bay) { q.bay = i; q.li = 0; q.look = i; if (i) { const k = i + 1; LULL.slice(0, k).forEach(([n, t]) => { S.box(n, .25 + t, n === LULL[k - 1][0] && t === LULL[k - 1][1] ? .2 : .1); }); } }
   /* 누르면 글이 한꺼번에 나오고, 한 번 더 누르면 다음 말로 넘어간다 */
-  if (q.tap && !q.ask && !q.got && G.sayT > .35) { q.tap = 0; q.sk = 1; if (!G.bub.done) G.bub.ty.all(); else { G.sayT = .3; q.on = 0; if (q.off > 0) q.off = .01; } }
+  if (q.tap && !q.ask && !q.got && G.sayT > .35) { q.tap = 0; q.sk = 1; if (!G.bub.done) G.bub.ty.all(); else { logAt(G, 'tap'); G.sayT = .3; q.on = 0; if (q.off > 0) q.off = .01; } }
   /* 말이 끝나기 전에는 다음 해로 넘어가지 않는다. 발걸음이 저절로 느려진다 */
   const more = q.li < L.length || G.sayT > .35, lim = q.got ? (G.sayT > .5 ? DOOR - 4 : 1e9) : more ? bx(i) + STAND : i < N - 1 ? 1e9 : HOOK - 14; q.top = q.got ? (q.got > 1.7 ? 150 : 0) : q.rush > 0 ? 176 : clamp((lim - p.x) * 1.6, 0, 96); if (q.rush > 0) q.rush -= DT; if (q.got && q.got <= 1.7) G.key.j = 0;
   G.solids = G.S.solids; G.stepP(); p.n = 2; if (p.x > lim) { p.x = lim; p.vx = min(0, p.vx); } if (p.x < X0 + 14) { p.x = X0 + 14; p.vx = max(0, p.vx); }
