@@ -26,3 +26,11 @@ export const life = (k, r0, r1) => [(r0 + (r1 - r0) * Math.min(1, k * 1.5)) * (k
 export function wisp(f, x, y, r, sd, T, gone = 0, a = 1) {
   const P = puff(r, sd), n = T.length, X = round(x) - P.R, Y = round(y) - P.R; for (let j = 0; j < P.n; j++) for (let i = 0; i < P.n;) { const q = (i0) => { const v = P.v[j * P.n + i0]; return v > 1 || bay(X + i0, Y + j) < gone ? -1 : min(n - 1, floor(v * n)); }, c = q(i); let e = i + 1; while (e < P.n && q(e) === c) e++; if (c >= 0) f.rect(X + i, Y + j, e - i, 1, T[c], a); i = e; }
 }
+/** 불꽃: 갈래마다 뾰족하게 솟고, 1초에 열두 번 모양을 바꾼다. y 가 불의 등, k: 갈래의 높이 */
+let FIRE; const D = [0xffa83a, 0xf0782a, 0xc04a1a];
+export function flames(r, x0, w, y, h, q, k = 1) {
+  const f = r.fx, x1 = x0 + w; r.batch.style(FIRE ||= K.makeStyle({ z: .3, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' })); r.batch.rect(x0, y + 8, w, h - 8, 0x6a3410); /* 뒤를 가린다 */
+  f.style({ blend: 'alpha', lit: false, gain: 1, z: .299 }); f.rect(x0, y + 10, w, h - 10, D[1], 1); if (h > 34) f.rect(x0, y + 34, w, h - 34, D[0], 1);
+  const S = 15, A = floor(x0 / S) - 2, L = []; for (let i = A; i * S < x1 + 40; i++) { const a = h1(i, 31), b = .5 + .5 * sin(q * (5 + 4 * a) + i * 2.1), e = .5 + .5 * sin(q * 9 + i * 4.7); L.push([(i + .5) * S + 5 * (a - .5) + 4 * sin(q * 6 + i), (13 + 25 * h1(i, 32) * (.45 + .55 * b) + 8 * e) * k, 9 + 6 * h1(i, 33), 3 * sin(q * 7 + i * 1.3)]); }
+  for (let X = floor(x0 / 2) * 2; X < x1; X += 2) { const J = floor(X / S) - A, at = (m) => { let u = 0; for (let j = max(0, J - 2); j < min(L.length, J + 3); j++) { const l = L[j], d = Math.abs(X + 1 - l[0] - l[3] * (1 - m)) / (l[2] * m); if (d < 1) u = max(u, l[1] * m * (1 - d) ** .8); } return round(u); }, a = at(1), b = at(.74), e = at(.48), n = min(2, x1 - X); f.rect(X, y - a, n, a + 14, D[2], 1); f.rect(X, y + 5 - b, n, b + 14, D[1], 1); f.rect(X, y + 13 - e, n, min(h - 13, 24) + e, D[0], 1); if (!(X & 7) && h1(X, round(q * 6)) > .72) f.rect(X, y - a - 5 - round(5 * h1(X, 5)), 2, 2, D[1], 1); }
+}

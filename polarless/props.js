@@ -1,5 +1,6 @@
 // 우주항과 새벽 호에 놓인 것들, 차오르는 불길, 비, 기우는 배의 등
 import * as K from './art/kit.js';
+import { wisp, life, flames } from './art/smoke.js';
 const { R, hash1, clamp } = K, TAU = Math.PI * 2, rnd = Math.round;
 /* 3×5 점글자: 안내판과 기록에 쓴다 */
 const row = (f, x, y, s, c, a = 1) => { [...s].forEach((ch, i) => { const v = ch.charCodeAt(0); for (let q = 0; q < 6; q++) if (hash1(v * 7 + q, 3) > .36) f.rect(x + i * 6 + (q % 2) * 2, y + (q >> 1) * 2, 2, 1, c, a); }); };
@@ -31,8 +32,11 @@ export const PROP = {
   },
 };
 /** 아래에서 차오르는 불길 */
+const SMOKE = [0x33454a, 0x4a4f4e, 0x7a5a48, 0xb8683a];
 export function drawRise(G, f, r) {
-  const c = G.cam, y = rnd(G.chy), t = G.t; if (y > c.y + G.H + 60) return; const x0 = c.x - 20, w = G.W + 40, D = [0xffe6a0, 0xffb44c, 0xf0782a, 0xc04a1a, 0x7a2a14], X0 = Math.floor(x0 / 12) * 12; f.style({ blend: 'alpha', lit: false, gain: 1, z: .3 }); f.rect(x0, y + 8, w, G.H + 40, D[4], 1); for (let X = X0; X < x0 + w; X += 12) { const u = 9 + 9 * hash1(X, 1) + 7 * Math.sin(t * 7 + X * .13) + 4 * Math.sin(t * 11 + X * .31); f.rect(X, rnd(y - u), 12, 70, D[3], 1); f.rect(X + 1, rnd(y - u * .5 + 4), 10, 40, D[2], 1); f.rect(X + 2, rnd(y - u * .2 + 10), 8, 20, D[1], 1); f.rect(X + 3, rnd(y + 14), 6, 7, D[0], 1); }
+  const c = G.cam, y = rnd(G.chy), t = G.t; if (y > c.y + G.H + 60) return; const x0 = c.x - 20, w = G.W + 40, q = Math.floor(t * 12) / 12;
+  /* 불 위의 연기: 이어진 띠로 깔리고, 밑에서 불빛을 받는다 */ f.style({ blend: 'alpha', lit: false, gain: 1, z: .46 }); for (let i = Math.floor(x0 / 20) - 1; i * 20 < x0 + w + 20; i++) { const h = hash1(i, 21); if (h > .45) { const k = (h * 7 + q * (.2 + .1 * h)) % 1, [R, g] = life(k, 9, 12); wisp(f, i * 20 + 12 * k, y - 22 - 34 * k, R, i, SMOKE, g); } wisp(f, i * 20 + 9 * (h - .5), y - 13 - 11 * hash1(i, 22) - rnd(2 * Math.sin(q * 2 + i)), 11 + 6 * hash1(i, 23), i + 3, SMOKE); }
+  flames(r, x0, w, y, G.H + 40, q, 1);
   f.style({ blend: 'add', lit: false, gain: 1, z: .29 }); for (let i = 0; i < 26; i++) { const k = (hash1(i, 7) + t * (.4 + .4 * hash1(i, 8))) % 1; f.rect(rnd(c.x + hash1(i, 9) * G.W + 6 * Math.sin(k * 7 + i)), rnd(y - k * 110), 2, 2, 0xffc464, .9 * (1 - k)); } for (let i = 0; i < 3; i++) r.addLight({ x: c.x + G.W * (.2 + .3 * i), y: y - 12, radius: 150, color: [1, .5, .18], intensity: 1, soft: true });
 }
 /** 비: 비스듬히 긋고, 닿은 자리에서 튄다 */
